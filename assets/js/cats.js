@@ -82,6 +82,8 @@ const QCATS_STATIC = [
   { id: 'slang',       label: 'Slang & Bahasa Anak Muda', t: 'kotoba' },
   { id: 'lima-s',      label: '5S (Budaya Kerja)',      t: 'kotoba' },
   { id: 'hourenso',    label: 'Hourenso (Komunikasi Kerja)', t: 'kotoba' },
+  { id: 'badut',       label: 'Badut & Sirkus',        t: 'kotoba' },
+  { id: 'izon',        label: 'Ketergantungan & Kecanduan', t: 'kotoba' },
   { id: 'counter',     label: 'Kata Bantu Bilangan',   t: 'counter' },
   { id: 'sifat-i',     label: 'Kata Sifat - い',        t: 'sifat' },
   { id: 'sifat-na',    label: 'Kata Sifat - な',        t: 'sifat' },
@@ -148,6 +150,14 @@ const QCATS_STATIC = [
   { id: 'buku-ssw-bab6',     label: 'SSW Kensetsu — 3.3 - 4.1.6', t: 'buku' },
   { id: 'buku-ssw-bab7',     label: 'SSW Kensetsu — 4.2 - 4.2.10', t: 'buku' },
   { id: 'buku-ssw-bab8',     label: 'SSW Kensetsu — 4.2.11 - Selesai Teori', t: 'buku' },
+  { id: 'buku-ssw-bab9',     label: 'SSW Kensetsu — 5 - 5.1.4', t: 'buku' },
+  { id: 'buku-ssw-bab10',    label: 'SSW Kensetsu — 5.1.5 - 5.1.13', t: 'buku' },
+  { id: 'buku-ssw-bab11',    label: 'SSW Kensetsu — 5.1.14 - 5.2.4', t: 'buku' },
+  { id: 'buku-ssw-bab12',    label: 'SSW Kensetsu — 5.2.5 - 6.1.3', t: 'buku' },
+  { id: 'buku-ssw-bab13',    label: 'SSW Kensetsu — 6.1.4 - 6.2.7', t: 'buku' },
+  { id: 'buku-ssw-bab14',    label: 'SSW Kensetsu — 6.2.8 - 6.2.15', t: 'buku' },
+  { id: 'buku-ssw-bab15',    label: 'SSW Kensetsu — 6.2.16 - Selesai Doboku', t: 'buku' },
+  { id: 'buku-ssw-bab16',    label: 'SSW Kensetsu — Bab 7', t: 'buku' },
 ];
 
 // Kategori Bunpou TIDAK di-hardcode di sini — otomatis di-generate dari

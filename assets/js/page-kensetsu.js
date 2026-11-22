@@ -3,13 +3,13 @@
 const KS_WORDS_KEY = 'nihongo_ks_words';   // hasil "Tanya AI" per kata, disimpan lokal
 const KS_SUM_KEY = 'nihongo_ks_sum';       // cache rangkuman AI
 let KS_JUMP = null;                        // index paragraf yang dilompati setelah buka sub-bab dari search
-let KS_LEX = null, KS_LEX_MAX = 2, KS_CACHE = null;
+let KS_LEX = null, KS_LEX_MAX = 2, KS_CACHE = null, KS_LOCAL = null;
 
 const KS_SECS = [];
 KENSETSU.chapters.forEach(ch => ch.sections.forEach((s, i) => KS_SECS.push({ ...s, ch, idx: i })));
 function ksSec(id) { return KS_SECS.find(s => s.id === id) || null; }
 // halaman asli buku: penanda ['pb', N] di data → KS_PAGES[N-1] = {n, items:[{sec, idx:[indeks blok], head}]}
-const KS_PAGES = [], KS_BLOCKPAGE = {};
+const KS_PAGES = [], KS_BLOCKPAGE = {}, KS_PAGE = {};   // KS_PAGE[nomor halaman] = halaman (nomor boleh lompat)
 let KS_CUR = 0;
 (function ksPaginate() {
   let cur = null;
@@ -23,9 +23,13 @@ let KS_CUR = 0;
       it.idx.push(i); KS_BLOCKPAGE[sec.id + '_' + i] = cur.n;
       if (first) { sec.startPage = cur.n; first = false; }
     });
+    // sub-bab yang cuma judul (tanpa isi, mis. 3.2): tampil di halaman tempat ia mulai
+    if (first && cur) { cur.items.push({ sec, idx: [], head: true }); sec.startPage = cur.n; }
   });
-  KS_PAGES.forEach((pg, k) => { if (pg.n !== k + 1) console.warn('Nomor halaman Kensetsu tidak urut di', pg.n); });
+  KS_PAGES.forEach((pg, k) => { pg.i = k; KS_PAGE[pg.n] = pg; });
 })();
+const ksGapTxt = (a, b) => 'hal. ' + a + (b > a ? '–' + b : '') + ' belum ada';
+const KS_LAST = KS_PAGES.length ? KS_PAGES[KS_PAGES.length - 1].n : 0;
 function ksPageOf(id, i) { return KS_BLOCKPAGE[id + '_' + i]; }
 function ksEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function ksPlain(s) { return String(s).replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1'); }
@@ -33,7 +37,7 @@ function ksLoad(key) { try { return JSON.parse(localStorage.getItem(key)) || {};
 function ksSave(key, o) { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} }
 
 // ─── kamus: surface → entri, dibangun sekali dari KAMUS_ALL ───
-const KS_KANJI = /[\u4e00-\u9fff々]/, KS_KATA = /[\u30a0-\u30ffー]/, KS_HIRA_ONLY = /^[\u3040-\u309fー]+$/;
+const KS_KANJI = /[\u4e00-\u9fff々]/, KS_KATA = /[\u30a1-\u30faー]/, KS_HIRA_ONLY = /^[\u3040-\u309fー]+$/;   // KS_KATA tanpa ・ (U+30FB)
 function ksAddSurface(map, s, i) {
   s = (s || '').replace(/【な】|（な）|\(na\)|[~〜\s]/gi, '');
   if (!s) return;
@@ -58,7 +62,8 @@ function ksBuildLex() {
   });
   KS_LEX.forEach((_, k) => { if (k.length > KS_LEX_MAX) KS_LEX_MAX = Math.min(k.length, 14); });
 }
-function ksCache() { return KS_CACHE || (KS_CACHE = ksLoad(KS_WORDS_KEY)); }
+function ksLocal() { return KS_LOCAL || (KS_LOCAL = ksLoad(KS_WORDS_KEY)); }   // hasil Tanya AI, hanya di browser ini
+function ksCache() { return KS_CACHE || (KS_CACHE = Object.assign({}, ksLocal())); }
 
 function ksMatchAt(t, i) {
   for (let L = Math.min(KS_LEX_MAX, t.length - i); L >= 2; L--) {
@@ -88,7 +93,8 @@ function ksTokens(t) {
     if (m) { out.push(m.c ? { s: i, e: i + m.len, k: 'c' } : { s: i, e: i + m.len, k: 'w', i: m.i }); i += m.len; continue; }
     if (isWordCh(t[i])) {
       let j = i + 1;
-      while (j < t.length && isWordCh(t[j]) && !ksMatchAt(t, j)) j++;
+      const isK = KS_KANJI.test(t[i]);   // satu kata belum-dikenal = satu jenis huruf (kanji ATAU katakana)
+      while (j < t.length && isWordCh(t[j]) && KS_KANJI.test(t[j]) === isK && !ksMatchAt(t, j)) j++;
       out.push({ s: i, e: j, k: j - i >= 2 ? 'u' : 'p' }); i = j; continue;
     }
     out.push({ s: i, e: i + 1, k: 'p' }); i++;
@@ -131,7 +137,7 @@ function ksRender(raw) {
     return inner;
   }).join('');
 }
-// judul: ruby saja, tanpa tap kata
+// ruby saja, tanpa tap kata (dipakai di daftar isi — barisnya sudah berupa link; judul di halaman baca pakai ksRender)
 function ksRb(raw) { const { plain: t, ann } = ksParse(raw); return ksInner(t, 0, t.length, ann); }
 
 // ─── daftar isi (目次) ───
@@ -162,9 +168,10 @@ function ksApplyPrefs() {
   const furi = ksPref('furi', '1') !== '0', mode = ksMode(), fs = parseInt(ksPref('fs', '0')) || 0;
   ['ksRead', 'ksHome'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('nofuri', !furi); });
   const body = document.getElementById('ksBody');
-  if (body) { body.classList.toggle('show-all', mode === 'dua'); body.classList.toggle('mode-id', mode === 'id'); }
+  if (body) { body.classList.toggle('show-all', mode === 'dua'); body.classList.toggle('id-top', ksPref('order', '1') !== '0'); body.classList.toggle('mode-id', mode === 'id'); }
   document.querySelectorAll('#ksSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
   const rd = document.getElementById('ksRead'); if (rd) rd.style.setProperty('--ks-fs', (1 + fs * 0.1).toFixed(2));
+  const so = document.getElementById('ksSwOrder'); if (so) so.setAttribute('aria-pressed', ksPref('order', '1') !== '0');
   const sf = document.getElementById('ksSwFuri'), fv = document.getElementById('ksFsVal');
   if (sf) sf.setAttribute('aria-pressed', furi);
   if (fv) fv.textContent = Math.round((1 + fs * 0.1) * 100) + '%';
@@ -172,19 +179,27 @@ function ksApplyPrefs() {
 // mode bahasa: jp = Jepang saja · dua = Jepang + terjemahan di bawahnya · id = teks Jepang diganti terjemahan Indonesia
 function ksMode() { const m = ksPref('mode', ksPref('alltr', '0') === '1' ? 'dua' : 'jp'); return ['jp', 'dua', 'id'].includes(m) ? m : 'jp'; }
 function ksSetMode(m) { ksSetPref('mode', m); ksApplyPrefs(); }
-function ksTogglePref(k) { ksSetPref(k, ksPref(k, k === 'furi' ? '1' : '0') === '1' ? '0' : '1'); ksApplyPrefs(); }
+function ksTogglePref(k) { ksSetPref(k, ksPref(k, k === 'furi' || k === 'order' ? '1' : '0') === '1' ? '0' : '1'); ksApplyPrefs(); }
 function ksStepFont(d) { ksSetPref('fs', Math.max(-2, Math.min(5, (parseInt(ksPref('fs', '0')) || 0) + d))); ksApplyPrefs(); }
-function ksToggleTools(e) { if (e) e.stopPropagation(); const p = document.getElementById('ksPop'); if (p) p.hidden = !p.hidden; }
+function ksToggleTools(e) {
+  if (e) e.stopPropagation();
+  const p = document.getElementById('ksPop'); if (!p) return;
+  p.hidden = !p.hidden;
+}
 document.addEventListener('click', e => { const p = document.getElementById('ksPop'); if (p && !p.hidden && !e.target.closest('.ks-tools')) p.hidden = true; });
 
 // ─── pembaca (halaman buku) ───
-function ksBlock(b, key) {
+function ksPrevHasTr(sec, i) { for (let k = i - 1; k >= 0; k--) { const x = sec.b[k]; if (x[0] === 'pb') continue; return !!(x[2] && x[0] !== 'tbl'); } return false; }
+function ksBlock(b, key, cont) {
   const [type, jp, id] = b;
   if (type === 'tbl') {
-    return `<div class="ks-tbl-wrap"><table class="ks-tbl">${jp.map((r, ri) => '<tr>' + r.map(c => (ri === 0 ? `<th>${ksRender(c)}</th>` : `<td>${ksRender(c)}</td>`)).join('') + '</tr>').join('')}</table></div>`;
+    const mk = (rows, cls, fb) => `<div class="ks-tbl-wrap ${cls}"><table class="ks-tbl">${rows.map((r, ri) => '<tr>' + r.map((c, ci) => { const t = fb ? (c ? ksEsc(c) : ksRender(jp[ri][ci])) : ksRender(c); return ri === 0 ? `<th>${t}</th>` : `<td>${t}</td>`; }).join('') + '</tr>').join('')}</table></div>`;
+    // elemen ke-3 blok tabel = terjemahan (array baris x kolom); sel kosong → jatuh ke teks Jepang
+    return mk(jp, 'ks-tbl-jp', false) + (Array.isArray(id) ? mk(id, 'ks-tbl-tr', true) : '');
   }
   if (type === 'pb') return '';
   if (type === 'f') return `<div class="ks-fig"><span class="ks-fig-l">図</span>${ksRender(jp)}</div>`;
+  if (cont && !id) return `<div class="ks-b ks-p ks-pc ks-cont" id="${key}"><div class="ks-jp">${ksRender(jp)}</div></div>`;
   const tr = id ? `<div class="ks-tr">${ksEsc(id)}</div>` : `<div class="ks-tr ks-tr-empty">Belum diterjemahkan</div>`;
   return `<div class="ks-b ks-${type === 'pc' ? 'p ks-pc' : type}${id ? '' : ' ks-notr'}" id="${key}">
     <div class="ks-jp">${type === 'li' ? '<span class="ks-dot">・</span>' : ''}${ksRender(jp)}</div>
@@ -192,31 +207,34 @@ function ksBlock(b, key) {
     ${tr}
   </div>`;
 }
-function ksPageLabel(pg) { const sc = pg.items[0].sec; return sc.id + ' ' + ksPlain(sc.t); }
+function ksPageLabel(pg) { const sc = (pg.items.find(it => !it.sec.nohead) || pg.items[0]).sec; return sc.nohead ? '第' + sc.ch.n + '章 ' + ksPlain(sc.ch.title) : sc.id + ' ' + ksPlain(sc.t); }
 function ksPageText(pg) { return pg.items.map(it => ksBlocksText(it.idx.map(i => it.sec.b[i]))).join('\n'); }
 function ksReadPage(n) {
-  const pg = KS_PAGES[n - 1], el = document.getElementById('ksRead');
+  const pg = KS_PAGE[n], el = document.getElementById('ksRead');
   if (!pg) { location.hash = ''; return; }
   KS_CUR = n;
-  const prev = KS_PAGES[n - 2], next = KS_PAGES[n];
+  const prev = KS_PAGES[pg.i - 1], next = KS_PAGES[pg.i + 1];
   const sumCached = ksLoad(KS_SUM_KEY)[ksSumKey('pg' + n, ksPageText(pg))];
   const first = pg.items[0].sec;
   const hasOpen = pg.items.some(it => it.head && it.sec.idx === 0);
   const content = pg.items.map(it => {
     const sc = it.sec; let h = '';
-    if (it.head && sc.idx === 0) h += `<div class="ks-chopen"><span>第${sc.ch.n}章</span><b>${ksRb(sc.ch.title)}</b></div>`;
-    if (it.head && !sc.nohead) h += `<h2 class="ks-h2${sc.id.split('.').length > 2 ? ' ks-h2-s' : ''}"><span class="ks-h2-n">${sc.id}</span><span class="ks-h2-t">${ksRb(sc.t)}</span></h2>`;
-    return h + it.idx.map(i => ksBlock(sc.b[i], 'ksb_' + sc.id + '_' + i)).join('');
+    if (it.head && sc.idx === 0) h += `<div class="ks-chopen"><span>第${sc.ch.n}章</span><b>${ksRender(sc.ch.title)}</b></div>`;
+    if (it.head && !sc.nohead) h += `<h2 class="ks-h2${sc.id.split('.').length > 2 ? ' ks-h2-s' : ''}"><span class="ks-h2-n">${sc.id}</span><span class="ks-h2-t">${ksRender(sc.t)}</span></h2>`;
+    return h + it.idx.map(i => ksBlock(sc.b[i], 'ksb_' + sc.id + '_' + i, sc.b[i][0] === 'pc' && ksPrevHasTr(sc, i))).join('');
   }).join('');
   el.innerHTML = `
     <div class="ks-tools">
-      <a class="ks-ibtn" href="#" aria-label="Kembali ke daftar isi" title="Daftar isi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
-      <select class="ks-pgsel" aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>Hal. ${p.n} / ${KS_PAGES.length}</option>`).join('')}</select>
-      <button class="ks-btn" onclick="ksSummarizePage()">✦ Rangkum</button>
-      <button class="ks-ibtn" aria-label="Pengaturan baca" title="Tampilan" onclick="ksToggleTools(event)"><span class="ks-aa">Aa</span></button>
+      <div class="ks-bar2">
+        <a class="ks-bi" href="#" aria-label="Kembali ke daftar isi" title="Daftar isi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+        <label class="ks-bpg"><span class="ks-bpg-t">Hal. ${n}<small> / ${KS_LAST}</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>Hal. ${p.n} / ${KS_LAST}</option>`).join('')}</select></label>
+        <button class="ks-bi" aria-label="Rangkum halaman ini" title="Rangkum halaman ini" onclick="ksSummarizePage()"><span class="ks-star">✦</span><span class="ks-lbl">Rangkum</span></button>
+        <button class="ks-bi" aria-label="Pengaturan baca" title="Tampilan" onclick="ksToggleTools(event)"><span class="ks-aa">Aa</span></button>
+      </div>
       <div class="ks-pop" id="ksPop" hidden>
         <div class="ks-pop-row"><span>Furigana</span><button class="ks-sw" id="ksSwFuri" aria-pressed="true" onclick="ksTogglePref('furi')"></button></div>
         <div class="ks-pop-row ks-pop-col"><span>Bahasa bacaan</span><div class="ks-seg" id="ksSeg"><button data-m="jp" onclick="ksSetMode('jp')">日本語</button><button data-m="dua" onclick="ksSetMode('dua')">Dua-duanya</button><button data-m="id" onclick="ksSetMode('id')">Indonesia</button></div></div>
+        <div class="ks-pop-row"><span>Indonesia di atas <small>(mode Dua-duanya)</small></span><button class="ks-sw" id="ksSwOrder" aria-pressed="true" onclick="ksTogglePref('order')"></button></div>
         <div class="ks-pop-row"><span>Ukuran huruf</span><span class="ks-step"><button onclick="ksStepFont(-1)" aria-label="Kecilkan">A−</button><b id="ksFsVal">100%</b><button onclick="ksStepFont(1)" aria-label="Besarkan">A+</button></span></div>
       </div>
     </div>
@@ -227,8 +245,8 @@ function ksReadPage(n) {
       <div class="ks-folio">${n}</div>
     </article>
     <nav class="ks-nav">
-      ${prev ? `<a class="ks-navcard" href="#p${n - 1}"><small>← Sebelumnya</small><span>Hal. ${n - 1} · ${ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
-      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${n + 1}"><small>Berikutnya →</small><span>Hal. ${n + 1} · ${ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
+      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>Hal. ${prev.n} · ${ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
+      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>Hal. ${next.n} · ${ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
     </nav>`;
   ksApplyPrefs();
   document.getElementById('ksBody').onclick = ksWordClick;
@@ -240,7 +258,7 @@ function ksReadPage(n) {
   art.addEventListener('touchmove', e => { if (e.touches.length > 1) ok = false; }, { passive: true });
   art.addEventListener('touchend', e => {
     if (!ok || zoomed()) return; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && Math.abs(dx) > Math.abs(dy) * 2) ksGoPage(KS_CUR + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && Math.abs(dx) > Math.abs(dy) * 2) ksStep(dx < 0 ? 1 : -1);
   }, { passive: true });
   if (KS_JUMP !== null) {
     const t = document.getElementById(KS_JUMP);
@@ -249,11 +267,12 @@ function ksReadPage(n) {
   }
   window.scrollTo(0, 0);
 }
-function ksGoPage(n) { n = parseInt(n); if (n >= 1 && n <= KS_PAGES.length) location.hash = '#p' + n; }
+function ksGoPage(n) { n = parseInt(n); if (KS_PAGE[n]) location.hash = '#p' + n; }
+function ksStep(d) { const pg = KS_PAGE[KS_CUR], t = pg && KS_PAGES[pg.i + d]; if (t) ksGoPage(t.n); }
 document.addEventListener('keydown', e => {
   if (!KS_CUR || document.getElementById('ksRead').hidden || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
   if (document.querySelector('.fs-overlay.show, .kamus-overlay.show')) return;
-  if (e.key === 'ArrowRight') ksGoPage(KS_CUR + 1); else if (e.key === 'ArrowLeft') ksGoPage(KS_CUR - 1);
+  if (e.key === 'ArrowRight') ksStep(1); else if (e.key === 'ArrowLeft') ksStep(-1);
 });
 
 // ─── routing via hash ───
@@ -261,7 +280,7 @@ function ksRoute() {
   const raw = decodeURIComponent(location.hash.replace(/^#/, ''));
   const m = raw.match(/^p(\d+)$/);
   let n = m ? parseInt(m[1]) : (ksSec(raw) ? ksSec(raw).startPage : 0);
-  const show = n >= 1 && n <= KS_PAGES.length;
+  const show = !!KS_PAGE[n];
   if (!m && show) history.replaceState(null, '', '#p' + n);   // tautan lama #1.5.1 → #p4
   document.getElementById('ksHome').hidden = show;
   document.getElementById('ksRead').hidden = !show;
@@ -373,7 +392,8 @@ function ksOpenUnknown(word, ctx) {
   ov.classList.add('show');
 }
 function ksWordResHtml(c) {
-  return `<div class="ks-yomi">${ksEsc(c.yomi || '')}</div><div class="kamus-sheet-arti">${ksEsc(c.arti || '')}</div>${c.catatan ? `<div class="kamus-note-box">${ksEsc(c.catatan)}</div>` : ''}`;
+  const w = document.getElementById('ksSheetBody') ? document.getElementById('ksSheetBody').dataset.word : '';
+  return `${c.yomi && c.yomi !== w ? `<div class="ks-yomi">${ksEsc(c.yomi)}</div>` : ''}<div class="kamus-sheet-arti">${ksEsc(c.arti || '')}</div>${c.catatan ? `<div class="kamus-note-box">${ksEsc(c.catatan)}</div>` : ''}`;
 }
 function ksNeedAI() {
   const sp = localStorage.getItem(AI_PROVIDER_STORE);
@@ -395,7 +415,7 @@ async function ksAskWord() {
     const m = out.match(/\{[\s\S]*\}/);
     const obj = JSON.parse(m ? m[0] : out);
     const c = { yomi: String(obj.yomi || ''), arti: String(obj.arti || ''), catatan: String(obj.catatan || '') };
-    ksCache()[word] = c; ksSave(KS_WORDS_KEY, ksCache());
+    ksLocal()[word] = c; ksSave(KS_WORDS_KEY, ksLocal()); ksCache()[word] = c;
     ksOpenUnknown(word, ctx);
     const b = document.getElementById('ksBody'); if (b) ksRefreshTokens();
   } catch (err) {
@@ -405,7 +425,7 @@ async function ksAskWord() {
 }
 function ksForgetWord() {
   const word = document.getElementById('ksSheetBody').dataset.word;
-  delete ksCache()[word]; ksSave(KS_WORDS_KEY, ksCache());
+  delete ksLocal()[word]; ksSave(KS_WORDS_KEY, ksLocal()); delete ksCache()[word];
   ksCloseSheet(); ksRefreshTokens();
 }
 function ksRefreshTokens() { if (!KS_CUR || document.getElementById('ksRead').hidden) return; const y = window.scrollY; const open = [...document.querySelectorAll('.ks-b.open')].map(e => e.id); ksReadPage(KS_CUR); window.scrollTo(0, y); open.forEach(i => { const e = document.getElementById(i); if (e) e.classList.add('open'); }); }
@@ -442,7 +462,7 @@ async function ksRunSummary(box, key, label, text) {
   } catch (err) { box.innerHTML = `<div class="ks-muted">Gagal: ${ksEsc(err.message || err)}</div>`; }
 }
 function ksSummarizePage() {
-  const pg = KS_PAGES[KS_CUR - 1], text = ksPageText(pg);
+  const pg = KS_PAGE[KS_CUR], text = ksPageText(pg);
   ksRunSummary(document.getElementById('ksSecSum'), ksSumKey('pg' + KS_CUR, text), 'halaman ' + KS_CUR + ' (' + ksPageLabel(pg) + ')', text.slice(0, 12000));
 }
 function ksSummarizeChapter(n) {

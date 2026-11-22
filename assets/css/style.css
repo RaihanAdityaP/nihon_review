@@ -901,3 +901,34 @@ body.ks-on header{backdrop-filter:none;-webkit-backdrop-filter:none;background:v
 /* Performa global: baris daftar panjang tidak dihitung ulang kalau di luar layar */
 .kamus-item,.trow,.smrow,.wcheck-row{content-visibility:auto;contain-intrinsic-size:auto 56px}
 .page.active{animation:none}
+
+/* Kensetsu: bilah alat satu kesatuan (menggantikan 4 tombol terpisah) */
+.ks-tools{padding:.5rem 0;gap:0}
+.ks-bar2{display:flex;align-items:stretch;width:100%;height:46px;background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.ks-bi{flex:none;min-width:52px;display:inline-flex;align-items:center;justify-content:center;gap:.4rem;padding:0 .9rem;border:none;border-left:1px solid var(--border);background:none;color:var(--text);cursor:pointer;text-decoration:none;font-family:var(--font-mono);font-size:.76rem}
+.ks-bi:first-child{border-left:none}
+.ks-bi:hover,.ks-bi:active{color:var(--accent);background:var(--bg3)}
+.ks-star{font-size:1.05rem;line-height:1}
+.ks-lbl{display:none}
+@media(min-width:520px){.ks-lbl{display:inline}}
+.ks-bpg{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:.45rem;border-left:1px solid var(--border);border-right:1px solid var(--border);color:var(--text);font-family:var(--font-mono);font-size:.82rem;cursor:pointer}
+.ks-bpg small{font-size:.72rem;color:var(--text3)}
+.ks-bpg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer;border:none;background:none}
+.ks-bpg:hover{background:var(--bg3)}
+.ks-pop{right:0;top:calc(100% - .2rem)}
+
+
+/* ── mode terjemahan Kensetsu ── */
+.ks-tr{white-space:pre-line}
+.ks-cont .ks-tr{display:none!important}
+.ks-body.mode-id .ks-cont{display:none}
+.ks-body.show-all .ks-b:not(.ks-cont){display:flex;flex-direction:column}
+.ks-body.show-all.id-top .ks-b:not(.ks-cont) .ks-tr{order:-1;margin:0 0 .35rem;padding:.55rem .85rem;border-left:3px solid var(--accent3);background:var(--bg3);font-size:calc(.95rem*var(--ks-fs));color:var(--text)}
+.ks-body.show-all .ks-b .ks-tr-empty{order:0}
+.ks-pop-row small{color:var(--text3);font-size:.7rem}
+.ks-tbl-tr{display:none}
+.ks-body.show-all .ks-tbl-tr{display:block}
+.ks-body.show-all.id-top .ks-tbl-tr{order:-1}
+.ks-body.show-all{display:flex;flex-direction:column}
+.ks-body.mode-id .ks-tbl-tr{display:block}
+.ks-body.mode-id .ks-tbl-jp:has(+ .ks-tbl-tr){display:none}
