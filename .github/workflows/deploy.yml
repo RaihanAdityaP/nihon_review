@@ -1,0 +1,34 @@
+# Deploy ke GitHub Pages. File assets/config.js dibuat DI SINI dari Repository secrets,
+# jadi URL & key Supabase tidak pernah ada di repo / riwayat git.
+# Prasyarat: Settings → Pages → Source = "GitHub Actions"; Settings → Secrets and variables → Actions:
+#   SUPABASE_URL, SUPABASE_ANON_KEY (publishable/anon key — BUKAN secret/service_role key).
+name: deploy
+on:
+  push: { branches: [main] }
+  workflow_dispatch: {}
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Siapkan situs (tanpa tools/, supabase/, dokumen dev) + tulis config.js dari secrets
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$SB_URL" && test -n "$SB_KEY" || { echo "Secret SUPABASE_URL / SUPABASE_ANON_KEY belum diisi"; exit 1; }
+          mkdir _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'tools' --exclude 'supabase' --exclude '_site' \
+                --exclude '*.md' --exclude 'bump-version.sh' --exclude 'check-kotoba-sync.html' --exclude 'assets/config.example.js' ./ _site/
+          node -e "require('fs').writeFileSync('_site/assets/config.js','window.NR_CONFIG='+JSON.stringify({SUPABASE_URL:process.env.SB_URL,SUPABASE_ANON_KEY:process.env.SB_KEY})+';\n')"
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
