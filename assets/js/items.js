@@ -3,46 +3,18 @@
 // ITEM FETCHERS
 // ─────────────────────────────────────────────────────
 function kanaItems(cid) {
-  const hg = {
-    'hi-basic':  ['Vokal Dasar','Baris K','Baris S','Baris T','Baris N','Baris H','Baris M','Baris Y','Baris R','Baris W + N'],
-    'hi-dak':    ['Dakuten G','Dakuten Z','Dakuten D','Dakuten B','Handakuten P'],
-    'hi-combo':  ['Combo KY','Combo SH','Combo CH','Combo NY','Combo HY','Combo MY','Combo RY','Combo GY','Combo JY','Combo BY','Combo PY','Vokal Panjang','Konsonan Ganda (っ)']
-  };
-  const kg = {
-    'ka-basic':  ['Vokal Dasar','Baris K','Baris S','Baris T','Baris N','Baris H','Baris M','Baris Y','Baris R','Baris W + N'],
-    'ka-dak':    ['Dakuten G','Dakuten Z','Dakuten D','Dakuten B','Handakuten P'],
-    'ka-combo':  ['Combo KY','Combo SH','Combo CH','Combo NY','Combo HY','Combo MY','Combo RY','Combo GY','Combo JY','Combo BY','Combo PY'],
-    'ka-serap':  ['Serapan Ti/Di','Serapan WI/WE/WO','Serapan FA/FI/FE/FO','Serapan VA/VI/VE/VO','Serapan JE/CHE','Vokal Panjang (ー)','Konsonan Ganda (ッ)']
-  };
-  const isH = cid.startsWith('hi');
-  const src = isH ? H : K, gmap = isH ? hg : kg, gs = gmap[cid] || [];
+  // sumber (H/K) dan daftar grup huruf ada di definisi kategori (database)
+  const qc = QCATS.find(x => x.id === cid) || {};
+  const src = qc.src === 'K' ? K : H;
   let out = [];
-  gs.forEach(g => { if (src[g]) src[g].forEach(x => out.push({ kana: x.c, romaji: x.r, type: 'kana' })); });
+  (qc.groups || []).forEach(g => { if (src[g]) src[g].forEach(x => out.push({ kana: x.c, romaji: x.r, type: 'kana' })); });
   return out;
 }
 
 function ktItems(cid) {
-  const m = {
-    hewan: 'Hewan', orang: 'Orang & Keluarga', tempat: 'Tempat', kdrn: 'Kendaraan',
-    makan: 'Makanan & Minuman', benda: 'Benda', 'benda-kelas': 'Benda (di Kelas)',
-    alam: 'Alam', musim: 'Musim',
-    konsep: 'Konsep Umum', 'kotoba-n5': 'Kotoba N5', umur: 'Umur', lantai: 'Lantai',
-    angka: 'Angka', waktu: 'Waktu', durasi: 'Durasi',
-    hari: ['Hari dalam Seminggu', 'Keterangan Hari'],
-    bulan: 'Keterangan Bulan & Tahun', masak: 'Peralatan Masak', alat: 'Alat Dapur',
-    wadah: 'Wadah & Perabot', bumbu: 'Bumbu & Bahan',
-    jam: 'Jam', menit: 'Menit', 'bulan-n': 'Bulan (Nama)', tanggal: 'Tanggal',
-    tubuh: 'Bagian Tubuh', pelengkap: 'Bahan Pelengkap', sapaan: 'Sapaan & Ekspresi',
-    warna: 'Warna', rasa: 'Rasa', tanya: 'Kata Tanya',
-    kosoad: 'Kata Penunjuk (Ko-So-A-Do)', ket: 'Kata Keterangan Umum',
-    'ket-drjt': 'Kata Keterangan Derajat & Frekuensi (Perasaan)',
-    penghubung: 'Kata Penghubung (Setsuzokushi)',
-    profesi: 'Profesi & Pekerjaan',
-    'ai-tek': 'AI & Teknologi', 'ai-pakai': 'AI & Pemakaian',
-    negara: 'Negara & Bangsa', perkenalan: 'Perkenalan Diri', hobi: 'Hobi & Olahraga',
-    arah: 'Arah & Posisi', 'kelas-ex': 'Ekspresi di Kelas', sampah: 'Sampah & Lingkungan', keigo: 'Bahasa Sopan & Kata Referensi (敬語・参考語彙)', 'laut-dalam': 'Laut Dalam', 'minecraft': 'Minecraft & Game', 'jam-waktu': 'Jam & Waktu', 'musik-streaming': 'Musik & Streaming', 'situasi-ekonomi': 'Situasi & Ekonomi', 'seni': 'Seni & Keindahan', 'aman-praktis': 'Praktis & Aman', 'lagu-daerah': 'Lagu Daerah & Musik', 'tv-wawancara': 'TV & Wawancara', 'ai-kerja': 'AI & Pekerjaan', 'kata-unik': 'Bahasa & Kata Unik', bencana: 'Bencana & Kecelakaan', percaya: 'Kepercayaan & Takhayul', foto: 'Fotografi & Media Sosial', cuaca: 'Cuaca & Suhu', sehat: 'Kesehatan & Sakit', 'apotek-uks': 'Apotek & UKS', pakaian: 'Pakaian & Aksesoris', agama: 'Agama & Sosial', hiburan: 'Hiburan & Acara', 'tata-bhs': 'Istilah Tata Bahasa', simbol: 'Simbol & Tanda', 'slang': 'Slang & Bahasa Anak Muda', 'lima-s': '5S (Budaya Kerja)', hourenso: 'Hourenso (Komunikasi Kerja)', badut: 'Badut & Sirkus', izon: 'Ketergantungan & Kecanduan'
-  };
-  const keys = Array.isArray(m[cid]) ? m[cid] : [m[cid]];
+  // kelompok KT yang dipakai ada di definisi kategori (field kt, atau label)
+  const qc = QCATS.find(x => x.id === cid) || {};
+  const keys = [].concat(qc.kt || qc.label || []);
   let out = [];
   keys.forEach(k => { if (k && KT[k]) KT[k].rows.forEach(r => out.push({ kana: r.k, romaji: r.r, arti: r.a, type: 'kotoba' })); });
   return out;
