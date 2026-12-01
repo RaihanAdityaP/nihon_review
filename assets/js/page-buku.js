@@ -49,6 +49,7 @@ function renderBukuBookTabs() {
     <button class="cat-btn${key === currentBookKey ? ' active' : ''}" onclick="switchBukuBook('${key}', this)">${label}</button>
   `).join('');
 }
+let BUKU_ROWMAP = {};
 function renderBukuBab(babKey, elId, bookKey) {
   bookKey = bookKey || currentBookKey;
   const data = (BOOKS[bookKey] && BOOKS[bookKey].data[babKey]) || null;
@@ -58,6 +59,7 @@ function renderBukuBab(babKey, elId, bookKey) {
   for (const [group, content] of Object.entries(data)) {
     const id = 'buku_' + bookKey + '_' + babKey + '_' + group.replace(/[^a-z0-9]/gi, '_');
     const resolved = content.rows.map(r => ({ ...r, ...resolveEntry(r) }));
+    resolved.forEach((r, ri) => { BUKU_ROWMAP[id + '|' + ri] = { r, group, bookKey }; });
     const hasNote = resolved.some(r => r.n);
     const hasKanji = resolved.some(r => r.kj);
     // Pola Kalimat Tanya: render pakai kolom kana=pola, roma=romaji, arti=arti
@@ -79,7 +81,7 @@ function renderBukuBab(babKey, elId, bookKey) {
             <th style="width:56px">JLPT</th>
             ${hasNote ? '<th>Penjelasan</th>' : ''}
           </tr></thead>
-          <tbody>${resolved.map(row => `<tr>
+          <tbody>${resolved.map((row, ri) => `<tr data-rk="${id}|${ri}">
             ${hasKanji ? `<td class="td-kanji">${row.kj || ''}</td>` : ''}
             <td class="td-kana" style="font-size:.9rem">${row.k}${(() => { const bv = bookVerbOf(row, bookKey); return bv && bv.type ? ` <span class="kcat" style="margin-left:.3rem">${vbTypeBadge(bv.type)}</span>` : ''; })()}</td>
             <td class="td-roma">${row.r}</td>
@@ -92,6 +94,16 @@ function renderBukuBab(babKey, elId, bookKey) {
     </div>`;
   }
   el.innerHTML = html;
+  // ketuk baris kata → lembar detail (kanji, arti, jenis, level), sama seperti di Materi
+  el.querySelectorAll('tr[data-rk]').forEach(tr => { tr.onclick = () => bukuOpenRow(tr.dataset.rk); });
+}
+function bukuOpenRow(key) {
+  const m = BUKU_ROWMAP[key]; if (!m) return;
+  buildKamusIndex();   // sheet butuh indeks kamus (kata mirip)
+  const r = m.r, label = BOOKS[m.bookKey] ? BOOKS[m.bookKey].label : '', bv = bookVerbOf(r, m.bookKey);
+  openKamusSheet(bv
+    ? { source: 'Kata Kerja', group: 'Kata Kerja - Kelompok ' + VB_ROMAN[bv.g], src: label, kk: bv.g, kana: bv.jisho.kana, romaji: bv.jisho.romaji, kanji: bv.jisho.kanji || '', arti: bv.arti || r.a, note: r.n || '', masu: bv.masu, type: bv.type }
+    : { source: 'Kotoba', src: label, group: m.group, kana: r.k, romaji: r.r, kanji: r.kj || '', arti: r.a, note: r.n || '', nolv: !!r.nolv });
 }
 
 // ─────────────────────────────────────────────────────
@@ -154,7 +166,7 @@ function renderBabList() {
 }
 
 // ─── tombol filter Buku: jenis kata kerja (自動詞/他動詞) + level JLPT ───
-// Dibaca dari verb-types.js; data Buku sendiri tidak diubah. Kata kerja di sini otomatis ikut ke menu Kata Kerja & Materi.
+// Jenis kata kerja dibaca dari data VERB_TYPES (database); data Buku sendiri tidak diubah. Kata kerja di sini otomatis ikut ke menu Kata Kerja & Materi.
 let bukuFilter = null;
 let bukuLastCount = 0;
 // kosongkan kolom cari lewat event input supaya tombol ✕ dan riwayat ikut tersinkron
@@ -162,10 +174,24 @@ function bukuClearQuery() {
   const i = document.getElementById('bukuSearchInput');
   if (i) { i.value = ''; i.dispatchEvent(new Event('input')); }
 }
+// jenis kata dari Buku: dicocokkan ke daftar Kata Sifat / Counter di Materi; sisanya "Kotoba lain"
+let BUKU_KIND_SETS = null;
+function bukuKindOf(r) {
+  if (!BUKU_KIND_SETS) {
+    const adj = new Map(), cnt = new Set();
+    Object.entries(KATA_SIFAT).forEach(([g, o]) => o.rows.forEach(x => adj.set(kamusNormK(x.k), g.includes('- な') ? 'adj-na' : 'adj-i')));
+    Object.values(COUNTER).forEach(o => o.rows.forEach(x => cnt.add(kamusNormK(x.k))));
+    BUKU_KIND_SETS = { adj, cnt };
+  }
+  const k = kamusNormK(r.k);
+  return BUKU_KIND_SETS.adj.get(k) || (BUKU_KIND_SETS.cnt.has(k) ? 'counter' : 'other');
+}
 function initBukuFilters() {
   bukuFilter = createFilterBar(document.getElementById('bukuFilters'), [
-    { id: 'jenis', label: 'Jenis', options: [['verb', 'Kata kerja'], ['jidoushi', '自動詞 Jidoushi'], ['tadoushi', '他動詞 Tadoushi'], ['untyped', 'Kata kerja belum diberi jenis'], ['nonverb', 'Bukan kata kerja']] },
-    { id: 'lv', label: 'JLPT', options: FILTER_LEVEL_OPTIONS }
+    { id: 'jenis', label: 'Jenis kata', options: [['verb', 'Kata kerja'], ['adj-i', 'Kata sifat い'], ['adj-na', 'Kata sifat な'], ['counter', 'Counter'], ['other', 'Kotoba lain']] },
+    { id: 'vt', label: 'Jenis kata kerja', options: [['jidoushi', '自動詞 Jidoushi'], ['tadoushi', '他動詞 Tadoushi'], ['untyped', 'Belum diberi jenis']] },
+    { id: 'lv', label: 'JLPT', options: FILTER_LEVEL_OPTIONS },
+    { id: 'isi', label: 'Isi', options: [['kanji', 'Ada kanji'], ['note', 'Ada penjelasan']] }
   ], () => renderBukuSearch(), {
     countFn: () => bukuLastCount,
     search: { inputId: 'bukuSearchInput', placeholder: 'Cari kata di semua bab…', historyKey: 'buku', onInput: () => renderBukuSearch() }
@@ -176,12 +202,14 @@ function bukuEntryMatches(w) {
   const f = bukuFilter;
   if (!f) return true;
   if (!filterLevelMatch(f.state.lv, w.lv)) return false;
-  if (f.any('jenis')) {
-    const ok = (f.has('jenis', 'verb') && w.isVerb) || (f.has('jenis', 'jidoushi') && vbTypeMatches(w.vtype, 'jidoushi')) ||
-      (f.has('jenis', 'tadoushi') && vbTypeMatches(w.vtype, 'tadoushi')) || (f.has('jenis', 'untyped') && w.isVerb && !w.vtype) ||
-      (f.has('jenis', 'nonverb') && !w.isVerb);
+  if (f.any('jenis') && !f.has('jenis', w.isVerb ? 'verb' : w.kind)) return false;
+  if (f.any('vt')) {
+    if (!w.isVerb) return false;
+    const ok = (f.has('vt', 'jidoushi') && vbTypeMatches(w.vtype, 'jidoushi')) || (f.has('vt', 'tadoushi') && vbTypeMatches(w.vtype, 'tadoushi')) || (f.has('vt', 'untyped') && !w.vtype);
     if (!ok) return false;
   }
+  if (f.has('isi', 'kanji') && !w.kanji) return false;
+  if (f.has('isi', 'note') && !w.note) return false;
   return true;
 }
 
@@ -198,7 +226,7 @@ function buildBukuSearchIndex() {
         const bv = bookVerbOf(r, b.bookKey);
         BUKU_SEARCH_INDEX.push({
           babIdx, babLabel: (isAll ? b.bookLabel + ' · ' : '') + `Bab ${b.num}`, group,
-          kana: r.k, romaji: r.r, kanji: res.kj || '', arti: res.a || r.a || '', lv: jlptLevelOf(r),
+          kana: r.k, romaji: r.r, kanji: res.kj || '', arti: res.a || r.a || '', note: res.n || r.n || '', kind: bukuKindOf(r), lv: jlptLevelOf(r),
           isVerb: !!bv, vtype: bv ? bv.type : null, kk: bv ? bv.g : 0
         });
       });
