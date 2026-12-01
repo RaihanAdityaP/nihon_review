@@ -16,7 +16,7 @@ let KS_CUR = 0;
   KS_SECS.forEach(sec => {
     let first = true;
     sec.b.forEach((b, i) => {
-      if (b[0] === 'pb') { cur = { n: b[1], items: [] }; KS_PAGES.push(cur); return; }
+      if (b[0] === 'pb') { cur = { n: b[1], label: b[2] || String(b[1]), app: b[1] >= 1000, items: [] }; KS_PAGES.push(cur); return; }   // pb: ['pb', no, label?]; no ≥ 1000 = halaman lampiran (buku lain)
       if (!cur) { cur = { n: 1, items: [] }; KS_PAGES.push(cur); }
       let it = cur.items[cur.items.length - 1];
       if (!it || it.sec !== sec) { it = { sec, idx: [], head: first }; cur.items.push(it); }
@@ -29,7 +29,9 @@ let KS_CUR = 0;
   KS_PAGES.forEach((pg, k) => { pg.i = k; KS_PAGE[pg.n] = pg; });
 })();
 const ksGapTxt = (a, b) => 'hal. ' + a + (b > a ? '–' + b : '') + ' belum ada';
-const KS_LAST = KS_PAGES.length ? KS_PAGES[KS_PAGES.length - 1].n : 0;
+const KS_LAST = (KS_PAGES.filter(p => !p.app).pop() || { n: 0 }).n;
+const ksPgLb = n => (KS_PAGE[n] && KS_PAGE[n].label) || n;   // nomor halaman yang ditampilkan (lampiran: mis. T100)
+const ksChNo = n => n >= 90 ? '付録' : '第' + n + '章';       // bab ≥ 90 = lampiran (buku lain dari sensei)
 function ksPageOf(id, i) { return KS_BLOCKPAGE[id + '_' + i]; }
 function ksEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function ksPlain(s) { return String(s).replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1'); }
@@ -146,7 +148,7 @@ function ksList() {
   el.innerHTML = '<div class="ks-toc">' + KENSETSU.chapters.map(ch => `
     <section class="ks-ch">
       <div class="ks-ch-head">
-        <div class="ks-ch-no">第${ch.n}章</div>
+        <div class="ks-ch-no">${ksChNo(ch.n)}</div>
         <div class="ks-ch-t">${ksRb(ch.title)}</div>
         <button class="ks-btn ks-btn-sm" onclick="ksSummarizeChapter(${ch.n})">✦ Rangkum bab</button>
       </div>
@@ -156,7 +158,7 @@ function ksList() {
           <span class="ks-row-n">${s.id}</span>
           <span class="ks-row-t">${ksRb(s.t)}</span>
           <span class="ks-row-dots"></span>
-          <span class="ks-row-p">${s.startPage}</span>
+          <span class="ks-row-p">${ksPgLb(s.startPage)}</span>
         </a>`).join('')}
     </section>`).join('') + '</div>';
 }
@@ -198,7 +200,8 @@ function ksBlock(b, key, cont) {
     return mk(jp, 'ks-tbl-jp', false) + (Array.isArray(id) ? mk(id, 'ks-tbl-tr', true) : '');
   }
   if (type === 'pb') return '';
-  if (type === 'f') return `<div class="ks-fig"><span class="ks-fig-l">図</span>${ksRender(jp)}</div>`;
+  // elemen ke-3 blok 'f' = path gambar di bucket Supabase 'book-images' (atau URL penuh)
+  if (type === 'f') return (id && window.NR ? `<img class="ks-img" loading="lazy" alt="" src="${ksEsc(NR.imgUrl(id))}">` : '') + `<div class="ks-fig"><span class="ks-fig-l">図</span>${ksRender(jp)}</div>`;
   if (cont && !id) return `<div class="ks-b ks-p ks-pc ks-cont" id="${key}"><div class="ks-jp">${ksRender(jp)}</div></div>`;
   const tr = id ? `<div class="ks-tr">${ksEsc(id)}</div>` : `<div class="ks-tr ks-tr-empty">Belum diterjemahkan</div>`;
   return `<div class="ks-b ks-${type === 'pc' ? 'p ks-pc' : type}${id ? '' : ' ks-notr'}" id="${key}">
@@ -207,7 +210,7 @@ function ksBlock(b, key, cont) {
     ${tr}
   </div>`;
 }
-function ksPageLabel(pg) { const sc = (pg.items.find(it => !it.sec.nohead) || pg.items[0]).sec; return sc.nohead ? '第' + sc.ch.n + '章 ' + ksPlain(sc.ch.title) : sc.id + ' ' + ksPlain(sc.t); }
+function ksPageLabel(pg) { const sc = (pg.items.find(it => !it.sec.nohead) || pg.items[0]).sec; return sc.nohead ? ksChNo(sc.ch.n) + ' ' + ksPlain(sc.ch.title) : sc.id + ' ' + ksPlain(sc.t); }
 function ksPageText(pg) { return pg.items.map(it => ksBlocksText(it.idx.map(i => it.sec.b[i]))).join('\n'); }
 function ksReadPage(n) {
   const pg = KS_PAGE[n], el = document.getElementById('ksRead');
@@ -219,7 +222,7 @@ function ksReadPage(n) {
   const hasOpen = pg.items.some(it => it.head && it.sec.idx === 0);
   const content = pg.items.map(it => {
     const sc = it.sec; let h = '';
-    if (it.head && sc.idx === 0) h += `<div class="ks-chopen"><span>第${sc.ch.n}章</span><b>${ksRender(sc.ch.title)}</b></div>`;
+    if (it.head && sc.idx === 0) h += `<div class="ks-chopen"><span>${ksChNo(sc.ch.n)}</span><b>${ksRender(sc.ch.title)}</b></div>`;
     if (it.head && !sc.nohead) h += `<h2 class="ks-h2${sc.id.split('.').length > 2 ? ' ks-h2-s' : ''}"><span class="ks-h2-n">${sc.id}</span><span class="ks-h2-t">${ksRender(sc.t)}</span></h2>`;
     return h + it.idx.map(i => ksBlock(sc.b[i], 'ksb_' + sc.id + '_' + i, sc.b[i][0] === 'pc' && ksPrevHasTr(sc, i))).join('');
   }).join('');
@@ -227,7 +230,7 @@ function ksReadPage(n) {
     <div class="ks-tools">
       <div class="ks-bar2">
         <a class="ks-bi" href="#" aria-label="Kembali ke daftar isi" title="Daftar isi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
-        <label class="ks-bpg"><span class="ks-bpg-t">Hal. ${n}<small> / ${KS_LAST}</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>Hal. ${p.n} / ${KS_LAST}</option>`).join('')}</select></label>
+        <label class="ks-bpg"><span class="ks-bpg-t">${pg.app ? 'Lampiran ' + pg.label : 'Hal. ' + n}<small>${pg.app ? '' : ' / ' + KS_LAST}</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>${p.app ? 'Lampiran ' + p.label : 'Hal. ' + p.n + ' / ' + KS_LAST}</option>`).join('')}</select></label>
         <button class="ks-bi" aria-label="Rangkum halaman ini" title="Rangkum halaman ini" onclick="ksSummarizePage()"><span class="ks-star">✦</span><span class="ks-lbl">Rangkum</span></button>
         <button class="ks-bi" aria-label="Pengaturan baca" title="Tampilan" onclick="ksToggleTools(event)"><span class="ks-aa">Aa</span></button>
       </div>
@@ -239,14 +242,14 @@ function ksReadPage(n) {
       </div>
     </div>
     <article class="ks-page">
-      ${hasOpen ? '' : `<div class="ks-run"><span>第${first.ch.n}章 ${ksRb(first.ch.title)}</span></div>`}
+      ${hasOpen ? '' : `<div class="ks-run"><span>${ksChNo(first.ch.n)} ${ksRb(first.ch.title)}</span></div>`}
       <div class="ks-sum" id="ksSecSum" ${sumCached ? '' : 'hidden'}>${sumCached ? ksSumHtml(sumCached) : ''}</div>
       <div class="ks-body" id="ksBody">${content}</div>
       <div class="ks-folio">${n}</div>
     </article>
     <nav class="ks-nav">
-      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>Hal. ${prev.n} · ${ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
-      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>Hal. ${next.n} · ${ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
+      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${!prev.app && !pg.app && prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>${prev.app ? 'Lampiran ' : 'Hal. '}${prev.label} · ${ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
+      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${!next.app && !pg.app && next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>${next.app ? 'Lampiran ' : 'Hal. '}${next.label} · ${ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
     </nav>`;
   ksApplyPrefs();
   document.getElementById('ksBody').onclick = ksWordClick;
@@ -303,13 +306,18 @@ function ksHits(q, f) {
   const hits = [];
   KS_SECS.forEach(s => {
     if (f.ch.length && !f.ch.includes(String(s.ch.n))) return;
-    if (q && where.includes('judul') && !f.types.length && ksFlat(s.id + ksPlain(s.t)).includes(q)) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
+    if ((q ? ksFlat(s.id + ksPlain(s.t)).includes(q) : (f.where.length === 1 && f.where[0] === 'judul')) && where.includes('judul') && !f.types.length) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
     s.b.forEach((b, i) => {
       if (b[0] === 'tbl' || b[0] === 'pb') return;
       if (f.types.length && !f.types.includes(b[0] === 'pc' ? 'p' : b[0])) return;
-      if (!q) { hits.push({ s, i, txt: ksPlain(b[1]), kind: 'JP' }); return; }   // tanpa kata kunci: tampilkan blok yang lolos filter
+      const tr = b[0] !== 'f' && typeof b[2] === 'string' ? b[2] : '';   // elemen ke-3 blok 'f' = path gambar, bukan terjemahan
+      if (!q) {   // tanpa kata kunci: daftar blok sesuai "Cari di" (hanya Terjemahan → tampilkan terjemahannya)
+        if (f.where.length === 1 && f.where[0] === 'id') { if (tr) hits.push({ s, i, txt: tr, kind: 'ID' }); return; }
+        if (f.where.length === 1 && f.where[0] === 'judul') return;
+        hits.push({ s, i, txt: ksPlain(b[1]), kind: 'JP' }); return;
+      }
       if (where.includes('jp') && ksFlat(ksPlain(b[1])).includes(q)) hits.push({ s, i, txt: ksPlain(b[1]), kind: 'JP' });
-      if (where.includes('id') && b[2] && ksFlat(b[2]).includes(q)) hits.push({ s, i, txt: b[2], kind: 'ID' });
+      if (where.includes('id') && tr && ksFlat(tr).includes(q)) hits.push({ s, i, txt: tr, kind: 'ID' });
     });
   });
   return hits;
@@ -322,7 +330,7 @@ function ksInitFilter() {
     title: 'Filter',
     groups: [
       { key: 'where', label: 'CARI DI', type: 'multi', options: [{ v: 'jp', t: 'Teks Jepang' }, { v: 'id', t: 'Terjemahan' }, { v: 'judul', t: 'Judul' }], hint: 'Kosong = cari di semuanya.' },
-      { key: 'ch', label: 'BAB', type: 'multi', options: chs.map(c => ({ v: String(c.n), t: 'Bab ' + c.n })) },
+      { key: 'ch', label: 'BAB', type: 'multi', options: chs.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : 'Bab ' + c.n })) },
       { key: 'types', label: 'JENIS BAGIAN', type: 'multi', options: Object.keys(KS_TYPE_LABEL).map(k => ({ v: k, t: KS_TYPE_LABEL[k] })), hint: 'Memilih jenis bagian menyembunyikan hasil dari judul sub-bab.' }
     ],
     count: st => ksHits(ksQuery(), st).length,
@@ -350,7 +358,7 @@ function ksSearch() {
     const a = Math.max(0, p - 24), b = Math.min(snip.length, p + (raw ? raw.length : 0) + 40);
     const e = ksEsc(snip.slice(a, b));
     return `<div class="ks-hit" onclick="ksOpen('${h.s.id}'${h.i === null ? '' : ',' + h.i})">
-      <div class="ks-hit-h"><b>${h.s.id}</b> ${ksEsc(ksPlain(h.s.t))} · hal. ${h.i === null ? h.s.startPage : ksPageOf(h.s.id, h.i)} <span class="kcat">${h.kind}</span></div>
+      <div class="ks-hit-h"><b>${h.s.id}</b> ${ksEsc(ksPlain(h.s.t))} · hal. ${ksPgLb(h.i === null ? h.s.startPage : ksPageOf(h.s.id, h.i))} <span class="kcat">${h.kind}</span></div>
       <div class="ks-hit-t">${a > 0 ? '…' : ''}${re ? e.replace(re, m => '<mark>' + m + '</mark>') : e}${b < snip.length ? '…' : ''}</div>
     </div>`;
   }).join('');
@@ -408,7 +416,7 @@ async function ksAskWord() {
   const btn = document.getElementById('ksAskBtn'); btn.disabled = true;
   res.innerHTML = '<div class="ks-muted">Menanyakan ke AI…</div>';
   try {
-    const out = await callAI([
+    const out = await ksCallAI([
       { role: 'system', content: 'Kamu kamus Jepang-Indonesia untuk pelajar bahasa Jepang di bidang konstruksi (SSW Kensetsu). Jawab HANYA JSON valid tanpa teks lain.' },
       { role: 'user', content: `Kata: ${word}\nKalimat asal: ${ctx.slice(0, 300)}\n\nBalas JSON: {"yomi":"cara baca hiragana","arti":"arti singkat bahasa Indonesia","catatan":"satu kalimat penjelasan/nuansa dalam konteks konstruksi"}` }
     ]);
@@ -419,7 +427,7 @@ async function ksAskWord() {
     ksOpenUnknown(word, ctx);
     const b = document.getElementById('ksBody'); if (b) ksRefreshTokens();
   } catch (err) {
-    res.innerHTML = `<div class="ks-muted">Gagal: ${ksEsc(err.message || err)}</div>`;
+    res.innerHTML = `<div class="ks-muted">Gagal: ${ksEsc(ksAiErr(err))}</div>`;
     btn.disabled = false;
   }
 }
@@ -434,7 +442,7 @@ function ksRefreshTokens() { if (!KS_CUR || document.getElementById('ksRead').hi
 function ksBlocksText(blocks) {
   return blocks.filter(b => b[0] !== 'pb').map(b => {
     if (b[0] === 'tbl') return b[1].map(r => r.map(ksPlain).join(' | ')).join('\n');
-    return ksPlain(b[1]) + (b[2] ? `\n(Terjemahan: ${b[2]})` : '');
+    return ksPlain(b[1]);   // Jepang saja: terjemahan/path gambar (b[2]) tidak dikirim ke AI supaya muat di batas token
   }).join('\n');
 }
 function ksSecText(s) { return ksBlocksText(s.b); }
@@ -449,27 +457,80 @@ function ksMd(t) {
   return html + (inList ? '</ul>' : '');
 }
 function ksSumHtml(text, id) { return `<div class="ks-sum-h">RANGKUMAN AI</div>${ksMd(text)}`; }
+// ── pemanggilan AI yang tahan batas token provider (Groq gratis ±6.000 token/menit) ──
+const KS_CHUNK = 2200;   // karakter Jepang per permintaan (± <4.500 token, termasuk prompt)
+function ksChunks(text, max) {
+  const out = []; let cur = '';
+  const push = t => { if (cur && (cur + '\n' + t).length > max) { out.push(cur); cur = ''; } cur = cur ? cur + '\n' + t : t; };
+  text.split('\n').forEach(line => {
+    if (line.length <= max) { push(line); return; }
+    line.split(/(?<=。)/).forEach(sent => { while (sent.length > max) { push(sent.slice(0, max)); sent = sent.slice(max); } if (sent) push(sent); });
+  });
+  if (cur) out.push(cur);
+  return out;
+}
+function ksWaitSec(m) { const w = String(m).match(/try again in ([\d.]+)\s*(ms|s|m)\b/i); if (!w) return 0; return parseFloat(w[1]) * (w[2].toLowerCase() === 'ms' ? 0.001 : w[2].toLowerCase() === 'm' ? 60 : 1); }
+function ksAiErr(err) {
+  const m = String((err && err.message) || err || ''), code = (m.match(/API error (\d+)/) || [])[1];
+  if (code === '401' || code === '403') return 'API key ditolak provider. Cek key di menu AI練習.';
+  if (code === '413') return 'Teks terlalu besar untuk batas token AI-mu. Coba lagi, atau pilih model lain di menu AI練習.';
+  if (code === '429') { const w = ksWaitSec(m); return 'Kena batas pemakaian AI (token/menit). Tunggu ' + (w ? '±' + Math.ceil(w) + ' detik' : 'sebentar') + ', lalu coba lagi.'; }
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Tidak bisa menghubungi provider AI. Cek koneksi internet.';
+  return m;
+}
+async function ksCallAI(messages, onWait) {
+  for (let t = 0; ; t++) {
+    try { return await callAI(messages); }
+    catch (err) {
+      const m = String((err && err.message) || err);
+      if (/API error 429/.test(m) && t < 3) {   // batas per menit: tunggu sesuai saran provider lalu ulangi
+        const sec = Math.min(Math.max(ksWaitSec(m) + 1, 4), 30);
+        if (onWait) onWait(Math.ceil(sec));
+        await new Promise(r => setTimeout(r, sec * 1000));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+const KS_SUM_SYS = 'Kamu asisten belajar untuk pekerja asing (SSW Kensetsu) di Jepang. Rangkum bacaan dalam bahasa Indonesia yang sederhana. Format: 3-6 poin singkat berawalan "- ". Sebut istilah Jepang penting beserta arti Indonesianya dalam kurung. Jangan menambah informasi di luar teks.';
 async function ksRunSummary(box, key, label, text) {
-  if (ksNeedAI()) { box.hidden = false; box.innerHTML = `<div class="ks-muted">${KS_NOKEY}</div>`; return; }
-  box.hidden = false; box.innerHTML = '<div class="ks-muted">AI sedang merangkum…</div>';
+  box.hidden = false;
+  if (ksNeedAI()) { box.innerHTML = `<div class="ks-muted">${KS_NOKEY}</div>`; return; }
+  const chunks = ksChunks(text, KS_CHUNK);
+  const say = (m) => { box.innerHTML = `<div class="ks-muted">${m}</div>`; };
   try {
-    const out = await callAI([
-      { role: 'system', content: 'Kamu asisten belajar untuk pekerja asing (SSW Kensetsu) di Jepang. Rangkum bacaan dalam bahasa Indonesia yang sederhana. Format: 3-6 poin singkat berawalan "- ". Sebut istilah Jepang penting beserta arti Indonesianya dalam kurung. Jangan menambah informasi di luar teks.' },
-      { role: 'user', content: `Rangkum bagian buku berikut (${label}):\n\n${text}` }
-    ]);
+    const parts = [];
+    for (let i = 0; i < chunks.length; i++) {
+      const tag = chunks.length > 1 ? ` (${i + 1}/${chunks.length})` : '';
+      say('AI sedang merangkum…' + tag);
+      const sys = chunks.length > 1 ? KS_SUM_SYS.replace('3-6 poin', '2-4 poin') : KS_SUM_SYS;
+      parts.push(await ksCallAI([
+        { role: 'system', content: sys },
+        { role: 'user', content: `Rangkum bagian buku berikut (${label}${chunks.length > 1 ? ', bagian ' + (i + 1) + ' dari ' + chunks.length : ''}):\n\n${chunks[i]}` }
+      ], sec => say(`Menunggu batas AI ${sec} detik…${tag}`)));
+    }
+    let out = parts[0];
+    if (parts.length > 1) {
+      say('Menggabungkan rangkuman…');
+      out = await ksCallAI([
+        { role: 'system', content: KS_SUM_SYS },
+        { role: 'user', content: `Gabungkan rangkuman bagian-bagian berikut (${label}) menjadi satu rangkuman utuh:\n\n${parts.join('\n\n')}` }
+      ], sec => say(`Menunggu batas AI ${sec} detik…`));
+    }
     const sums = ksLoad(KS_SUM_KEY); sums[key] = out; ksSave(KS_SUM_KEY, sums);
     box.innerHTML = ksSumHtml(out) + '<button class="smbtn" style="margin-top:.6rem" onclick="this.parentNode.hidden=true">Tutup</button>';
-  } catch (err) { box.innerHTML = `<div class="ks-muted">Gagal: ${ksEsc(err.message || err)}</div>`; }
+  } catch (err) { box.innerHTML = `<div class="ks-muted">Gagal: ${ksEsc(ksAiErr(err))}</div>`; }
 }
 function ksSummarizePage() {
   const pg = KS_PAGE[KS_CUR], text = ksPageText(pg);
-  ksRunSummary(document.getElementById('ksSecSum'), ksSumKey('pg' + KS_CUR, text), 'halaman ' + KS_CUR + ' (' + ksPageLabel(pg) + ')', text.slice(0, 12000));
+  ksRunSummary(document.getElementById('ksSecSum'), ksSumKey('pg' + KS_CUR, text), 'halaman ' + ksPgLb(KS_CUR) + ' (' + ksPageLabel(pg) + ')', text);
 }
 function ksSummarizeChapter(n) {
   const ch = KENSETSU.chapters.find(c => c.n === n);
-  // bab panjang dipotong ±12.000 karakter supaya muat di batas token provider
-  const text = ch.sections.map(s => `## ${s.id} ${ksPlain(s.t)}\n${ksSecText(s)}`).join('\n\n').slice(0, 12000);
-  ksRunSummary(document.getElementById('ksChSum' + n), ksSumKey('ch' + n, text), '第' + n + '章 ' + ksPlain(ch.title), text);
+  // bab panjang: tiap sub-bab diwakili judul + ±450 karakter pertamanya (maks 6 bagian ≈ 13.000 karakter)
+  const text = ch.sections.map(s => `## ${s.id} ${ksPlain(s.t)}\n${ksSecText(s).slice(0, 450)}`).join('\n\n').slice(0, KS_CHUNK * 6);
+  ksRunSummary(document.getElementById('ksChSum' + n), ksSumKey('ch' + n, text), ksChNo(n) + ' ' + ksPlain(ch.title), text);
 }
 
 window.addEventListener('hashchange', ksRoute);
