@@ -932,3 +932,16 @@ body.ks-on header{backdrop-filter:none;-webkit-backdrop-filter:none;background:v
 .ks-body.show-all{display:flex;flex-direction:column}
 .ks-body.mode-id .ks-tbl-tr{display:block}
 .ks-body.mode-id .ks-tbl-jp:has(+ .ks-tbl-tr){display:none}
+/* ── halaman Akun ── */
+.ak-box{max-width:420px;margin-top:1rem}
+.ak-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:1.1rem;display:flex;flex-direction:column;gap:.7rem;font-size:.92rem;line-height:1.6}
+.ak-card code{font-family:var(--font-mono);font-size:.8em;background:var(--bg3);padding:.1em .35em;border-radius:4px}
+.ak-tabs{display:flex;background:var(--bg3);border-radius:999px;padding:3px}
+.ak-tabs button{flex:1;border:none;background:none;color:var(--text2);padding:.5rem;border-radius:999px;cursor:pointer;font-family:var(--font-mono);font-size:.75rem}
+.ak-tabs button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.ak-who{font-weight:700;word-break:break-all}.ak-sub,.ak-note{color:var(--text2);font-size:.82rem}
+.ak-row{display:flex;gap:.6rem;flex-wrap:wrap}
+.ak-link{background:none;border:none;color:var(--text3);text-decoration:underline;cursor:pointer;font-size:.8rem;align-self:flex-start;padding:0}
+.ak-msg{padding:.5rem .7rem;border-left:3px solid var(--accent3);background:var(--bg3);border-radius:4px;font-size:.85rem}.ak-msg.bad{border-color:var(--accent)}
+.ks-img{display:block;max-width:100%;height:auto;border-radius:8px;margin:.4rem 0;border:1px solid var(--border)}
+.ktable tr[data-rk]{cursor:pointer}.ktable tr[data-rk]:hover td{background:var(--bg3)}
