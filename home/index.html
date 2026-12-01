@@ -6,7 +6,7 @@
 <title>Home · 日本語復習</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/style.css?v=202611221402">
+<link rel="stylesheet" href="../assets/css/style.css?v=202611270853">
 <script>
   // Terapkan tema tersimpan sebelum render, biar tidak ada "flash" warna salah
   (function(){
@@ -17,7 +17,9 @@
 </script>
 </head>
 <body>
-<script src="../assets/js/layout.js?v=202611221402"></script>
+<script src="../assets/config.js?v=202611270853"></script>
+<script src="../assets/js/nr-boot.js?v=202611270853"></script>
+<script src="../assets/js/layout.js?v=202611270853"></script>
 <main>
 
 <div id="pageHome" class="page active home">
@@ -63,39 +65,6 @@
 </div>
 
 </main>
-<script src="../assets/js/core.js?v=202611221402"></script>
-<script>
-(function () {
-  var by = {}; NIHON_PAGES.forEach(function (p) { by[p.slug] = p; });
-  var LEGACY = { latihanai: 'ai', katakerja: 'materi', 'kata-kerja': 'materi' };
-  var last = null; try { last = localStorage.getItem(LAST_PAGE_KEY); } catch (e) {}
-  last = LEGACY[last] || last;
-  if (!by[last] || last === 'home') last = 'materi';
-  var lp = by[last], href = NIHON_ROOT + last + '/';
-  document.getElementById('homeContinue').href = href;
-  document.getElementById('homeResume').href = href;
-  document.getElementById('homeResumeK').textContent = lp.label;
-  document.getElementById('homeResumeD').textContent = lp.desc;
-
-  var pr = loadProg(), n = pr.sessions.length, tc = pr.tc || 0, tw = pr.tw || 0;
-  function set(id, v) { document.getElementById(id).textContent = v; }
-  set('homeStat1', n ? String(n) : '—');
-  set('homeStat2', tc ? String(tc) : '—');
-  set('homeStat3', tc + tw ? Math.round(tc / (tc + tw) * 100) + '%' : '—');
-  if (n) {
-    var days = Math.floor((Date.now() - new Date(pr.sessions[0].date).getTime()) / 86400000);
-    set('homeStat4', days <= 0 ? 'Hari ini' : days === 1 ? 'Kemarin' : days + ' hari lalu');
-  }
-
-  function card(p) {
-    return '<a class="home-card" href="' + NIHON_ROOT + p.slug + '/"><div class="home-card-top"><span class="home-card-k">' + p.label +
-      '</span><span class="home-card-url">/' + p.slug + '/</span></div><b>' + p.title + '</b><p>' + p.desc + '</p></a>';
-  }
-  ['materi', 'latihan'].forEach(function (g) {
-    document.getElementById('homeGrid' + g[0].toUpperCase() + g.slice(1)).innerHTML =
-      NIHON_PAGES.filter(function (p) { return p.group === g; }).map(card).join('');
-  });
-})();
-</script>
+<script>NR.run([{"src": "../assets/js/core.js?v=202611270853"}, {"code": "(function () {\n  var by = {}; NIHON_PAGES.forEach(function (p) { by[p.slug] = p; });\n  var LEGACY = { latihanai: 'ai', katakerja: 'materi', 'kata-kerja': 'materi' };\n  var last = null; try { last = localStorage.getItem(LAST_PAGE_KEY); } catch (e) {}\n  last = LEGACY[last] || last;\n  if (!by[last] || last === 'home') last = 'materi';\n  var lp = by[last], href = NIHON_ROOT + last + '/';\n  document.getElementById('homeContinue').href = href;\n  document.getElementById('homeResume').href = href;\n  document.getElementById('homeResumeK').textContent = lp.label;\n  document.getElementById('homeResumeD').textContent = lp.desc;\n\n  var pr = loadProg(), n = pr.sessions.length, tc = pr.tc || 0, tw = pr.tw || 0;\n  function set(id, v) { document.getElementById(id).textContent = v; }\n  set('homeStat1', n ? String(n) : '—');\n  set('homeStat2', tc ? String(tc) : '—');\n  set('homeStat3', tc + tw ? Math.round(tc / (tc + tw) * 100) + '%' : '—');\n  if (n) {\n    var days = Math.floor((Date.now() - new Date(pr.sessions[0].date).getTime()) / 86400000);\n    set('homeStat4', days <= 0 ? 'Hari ini' : days === 1 ? 'Kemarin' : days + ' hari lalu');\n  }\n\n  function card(p) {\n    return '<a class=\"home-card\" href=\"' + NIHON_ROOT + p.slug + '/\"><div class=\"home-card-top\"><span class=\"home-card-k\">' + p.label +\n      '<\\/span><span class=\"home-card-url\">/' + p.slug + '/<\\/span><\\/div><b>' + p.title + '<\\/b><p>' + p.desc + '<\\/p><\\/a>';\n  }\n  ['materi', 'latihan'].forEach(function (g) {\n    document.getElementById('homeGrid' + g[0].toUpperCase() + g.slice(1)).innerHTML =\n      NIHON_PAGES.filter(function (p) { return p.group === g; }).map(card).join('');\n  });\n})();"}]);</script>
 </body>
 </html>
