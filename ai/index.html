@@ -6,7 +6,7 @@
 <title>Latihan AI · 日本語復習</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/style.css?v=202611221402">
+<link rel="stylesheet" href="../assets/css/style.css?v=202611270853">
 <script>
   // Terapkan tema tersimpan sebelum render, biar tidak ada "flash" warna salah
   (function(){
@@ -17,7 +17,9 @@
 </script>
 </head>
 <body>
-<script src="../assets/js/layout.js?v=202611221402"></script>
+<script src="../assets/config.js?v=202611270853"></script>
+<script src="../assets/js/nr-boot.js?v=202611270853"></script>
+<script src="../assets/js/layout.js?v=202611270853"></script>
 <main>
 
 <div id="pageLatihanai" class="page active">
@@ -226,41 +228,6 @@
   </div>
 
 </main>
-<script src="../assets/data.js?v=202611221402"></script>
-<script src="../assets/js/core.js?v=202611221402"></script>
-<script src="../assets/js/notes.js?v=202611221402"></script>
-<script src="../assets/js/cats.js?v=202611221402"></script>
-<script src="../assets/js/catpicker.js?v=202611221402"></script>
-<script src="../assets/js/items.js?v=202611221402"></script>
-<script src="../assets/js/filters.js?v=202611221402"></script>
-<script src="../assets/js/ai-settings.js?v=202611221402"></script>
-<script src="../assets/js/ai-latihan.js?v=202611221402"></script>
-<script src="../assets/js/ai-chat.js?v=202611221402"></script>
-<script src="../assets/js/ai-hub.js?v=202611221402"></script>
-<script src="../assets/js/ai-menulis.js?v=202611221402"></script>
-<script>
-initAISettings();
-initAISetup();
-initChatPage();
-initWSetup();
-wInitCanvasEvents();
-
-// Tab AI: dibuka lewat #chat / #menulis (atau tab terakhir yang dipakai)
-(function () {
-  var TABS = ['latihan', 'chat', 'menulis'];
-  function openTab(t) {
-    var btn = document.querySelector('#aiTabBar .cat-btn[onclick*="\'' + t + '\'"]');
-    if (btn) aiSwitchTab(t, btn);
-  }
-  var h = (location.hash || '').slice(1), saved = null;
-  try { saved = localStorage.getItem(AI_TAB_KEY); } catch (e) {}
-  var start = TABS.indexOf(h) >= 0 ? h : saved;
-  if (start && start !== 'latihan' && TABS.indexOf(start) >= 0) openTab(start);
-  window.addEventListener('hashchange', function () {
-    var t = (location.hash || '').slice(1) || 'latihan';
-    if (TABS.indexOf(t) >= 0) openTab(t);
-  });
-})();
-</script>
+<script>NR.run([{"src": "../assets/data.js?v=202611270853"}, {"src": "../assets/js/core.js?v=202611270853"}, {"src": "../assets/js/notes.js?v=202611270853"}, {"src": "../assets/js/cats.js?v=202611270853"}, {"src": "../assets/js/catpicker.js?v=202611270853"}, {"src": "../assets/js/items.js?v=202611270853"}, {"src": "../assets/js/filters.js?v=202611270853"}, {"src": "../assets/js/ai-settings.js?v=202611270853"}, {"src": "../assets/js/ai-latihan.js?v=202611270853"}, {"src": "../assets/js/ai-chat.js?v=202611270853"}, {"src": "../assets/js/ai-hub.js?v=202611270853"}, {"src": "../assets/js/ai-menulis.js?v=202611270853"}, {"code": "initAISettings();\ninitAISetup();\ninitChatPage();\ninitWSetup();\nwInitCanvasEvents();\n\n// Tab AI: dibuka lewat #chat / #menulis (atau tab terakhir yang dipakai)\n(function () {\n  var TABS = ['latihan', 'chat', 'menulis'];\n  function openTab(t) {\n    var btn = document.querySelector('#aiTabBar .cat-btn[onclick*=\"\\'' + t + '\\'\"]');\n    if (btn) aiSwitchTab(t, btn);\n  }\n  var h = (location.hash || '').slice(1), saved = null;\n  try { saved = localStorage.getItem(AI_TAB_KEY); } catch (e) {}\n  var start = TABS.indexOf(h) >= 0 ? h : saved;\n  if (start && start !== 'latihan' && TABS.indexOf(start) >= 0) openTab(start);\n  window.addEventListener('hashchange', function () {\n    var t = (location.hash || '').slice(1) || 'latihan';\n    if (TABS.indexOf(t) >= 0) openTab(t);\n  });\n})();"}]);</script>
 </body>
 </html>
