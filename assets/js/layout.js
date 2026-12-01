@@ -69,6 +69,13 @@ var PAGES = [
   "title": "Progress",
   "desc": "Riwayat sesi dan perkembangan belajarmu.",
   "group": "latihan"
+ },
+ {
+  "slug": "akun",
+  "label": "アカウント",
+  "title": "Akun",
+  "desc": "Masuk untuk menyimpan progres di akun dan sinkron antar perangkat.",
+  "group": ""
  }
 ];
 var TEMPLATE = "<header>\n  <a class=\"logo\" href=\"@@ROOT@@home/\">日本語復習<small>· review</small></a>\n  <!-- desktop nav -->\n  <nav id=\"desktopNav\">@@NAV_D@@</nav>\n  <!-- theme toggle (desktop) -->\n  <button class=\"theme-toggle\" id=\"themeToggleDesktop\" onclick=\"toggleTheme()\" aria-label=\"Ganti tema\">\n    <svg class=\"icon-sun\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"></path></svg>\n    <svg class=\"icon-moon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z\"></path></svg>\n  </button>\n  <!-- burger button (mobile only) -->\n  <button class=\"burger\" id=\"burgerBtn\" onclick=\"toggleMenu()\" aria-label=\"Menu\">\n    <span></span><span></span><span></span>\n  </button>\n</header>\n\n<!-- mobile drawer -->\n<div class=\"drawer-overlay\" id=\"drawerOverlay\" onclick=\"closeMenu()\"></div>\n<div class=\"drawer\" id=\"drawer\">\n  <div class=\"drawer-logo\">日本語復習<small>· review</small></div>\n  <nav class=\"drawer-nav\">@@NAV_M@@</nav>\n  <div class=\"drawer-theme-row\">\n    <button class=\"drawer-theme-btn\" onclick=\"toggleTheme()\">\n      <svg id=\"drawerThemeIconSun\" class=\"icon-sun\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"18\" height=\"18\"><circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41\"></path></svg>\n      <svg id=\"drawerThemeIconMoon\" class=\"icon-moon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"18\" height=\"18\"><path d=\"M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z\"></path></svg>\n      <span id=\"drawerThemeLabel\">Mode Gelap</span>\n    </button>\n  </div>\n</div>";
