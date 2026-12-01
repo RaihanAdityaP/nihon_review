@@ -1,0 +1,9 @@
+# Rahasia — JANGAN pernah di-commit
+.env
+.env.*
+!.env.example
+tools/.env
+# Koneksi Supabase: dibuat saat deploy dari GitHub Secrets (lokal: salin dari config.example.js)
+assets/config.js
+node_modules/
+.DS_Store
