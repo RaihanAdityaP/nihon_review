@@ -1,3 +1,5 @@
+/* gaya lembar pemisah (Pembuka / Doboku / Kenchiku / Lifeline) disuntik di sini supaya style.css tidak perlu diubah */
+(function () { if (document.getElementById('ks-div-css')) return; const st = document.createElement('style'); st.id = 'ks-div-css'; st.textContent = '.ks-divpage{display:flex;align-items:center;justify-content:center;min-height:55vh}.ks-div{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:2rem 1rem}.ks-div-l{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:.12em;color:var(--text)}.ks-div-l::before,.ks-div-l::after{content:\'◆\';font-size:.8rem;color:var(--accent);margin:0 .9rem;vertical-align:middle}.ks-div-s{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.3em;color:var(--text3);font-weight:400}'; document.head.appendChild(st); })();
 // page-kensetsu.js — baca buku Kensetsu: daftar bab, pembaca, search, tap kata, rangkuman AI.
 // Data: KENSETSU (assets/kensetsu-data.js). Kamus: KAMUS_ALL (kamus-core.js). AI: callAI (ai-settings.js).
 const KS_WORDS_KEY = 'nihongo_ks_words';   // hasil "Tanya AI" per kata, disimpan lokal
@@ -16,6 +18,7 @@ let KS_CUR = 0;
   KS_SECS.forEach(sec => {
     let first = true;
     sec.b.forEach((b, i) => {
+      if (b[0] === 'div') { cur = { n: 100000 + KS_PAGES.length, div: true, label: b[1], sub: b[2] || '', app: false, items: [] }; KS_PAGES.push(cur); return; }   // ['div', 'Lifeline', 'ライフライン'] = lembar pemisah: bukan halaman buku, tidak menambah hitungan halaman; selalu diikuti ['pb', N]
       if (b[0] === 'pb') { cur = { n: b[1], label: b[2] || String(b[1]), app: b[1] >= 1000, items: [] }; KS_PAGES.push(cur); return; }   // pb: ['pb', no, label?]; no ≥ 1000 = halaman lampiran (buku lain)
       if (!cur) { cur = { n: 1, items: [] }; KS_PAGES.push(cur); }
       let it = cur.items[cur.items.length - 1];
@@ -29,9 +32,9 @@ let KS_CUR = 0;
   KS_PAGES.forEach((pg, k) => { pg.i = k; KS_PAGE[pg.n] = pg; });
 })();
 const ksGapTxt = (a, b) => 'hal. ' + a + (b > a ? '–' + b : '') + ' belum ada';
-const KS_LAST = (KS_PAGES.filter(p => !p.app).pop() || { n: 0 }).n;
+const KS_LAST = (KS_PAGES.filter(p => !p.app && !p.div).pop() || { n: 0 }).n;
 const ksPgLb = n => (KS_PAGE[n] && KS_PAGE[n].label) || n;   // nomor halaman yang ditampilkan (lampiran: mis. T100)
-const ksChNo = n => n >= 90 ? '付録' : '第' + n + '章';       // bab ≥ 90 = lampiran (buku lain dari sensei)
+const ksChNo = n => n >= 90 ? '付録' : '第' + (n > 10 ? Math.floor(n / 10) : n) + '章';   // n ≥ 11 = bab versi bidang lain (61 = bab 6 Lifeline, 62 = bab 6 Kenchiku, dst.)       // bab ≥ 90 = lampiran (buku lain dari sensei)
 function ksPageOf(id, i) { return KS_BLOCKPAGE[id + '_' + i]; }
 function ksEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function ksPlain(s) { return String(s).replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1'); }
@@ -199,7 +202,7 @@ function ksBlock(b, key, cont) {
     // elemen ke-3 blok tabel = terjemahan (array baris x kolom); sel kosong → jatuh ke teks Jepang
     return mk(jp, 'ks-tbl-jp', false) + (Array.isArray(id) ? mk(id, 'ks-tbl-tr', true) : '');
   }
-  if (type === 'pb') return '';
+  if (type === 'pb' || type === 'div') return '';
   // elemen ke-3 blok 'f' = path gambar di bucket Supabase 'book-images' (atau URL penuh)
   if (type === 'f') return (id && window.NR ? `<img class="ks-img" loading="lazy" alt="" src="${ksEsc(NR.imgUrl(id))}">` : '') + `<div class="ks-fig"><span class="ks-fig-l">図</span>${ksRender(jp)}</div>`;
   if (cont && !id) return `<div class="ks-b ks-p ks-pc ks-cont" id="${key}"><div class="ks-jp">${ksRender(jp)}</div></div>`;
@@ -210,13 +213,15 @@ function ksBlock(b, key, cont) {
     ${tr}
   </div>`;
 }
-function ksPageLabel(pg) { const sc = (pg.items.find(it => !it.sec.nohead) || pg.items[0]).sec; return sc.nohead ? ksChNo(sc.ch.n) + ' ' + ksPlain(sc.ch.title) : sc.id + ' ' + ksPlain(sc.t); }
+function ksPgName(p) { return p.div ? '◆ ' + p.label : (p.app ? 'Lampiran ' : 'Hal. ') + p.label; }
+function ksPageLabel(pg) { if (pg.div) return pg.sub || pg.label; const sc = (pg.items.find(it => !it.sec.nohead) || pg.items[0]).sec; return sc.nohead ? ksChNo(sc.ch.n) + ' ' + ksPlain(sc.ch.title) : sc.id + ' ' + ksPlain(sc.t); }
 function ksPageText(pg) { return pg.items.map(it => ksBlocksText(it.idx.map(i => it.sec.b[i]))).join('\n'); }
 function ksReadPage(n) {
   const pg = KS_PAGE[n], el = document.getElementById('ksRead');
   if (!pg) { location.hash = ''; return; }
   KS_CUR = n;
   const prev = KS_PAGES[pg.i - 1], next = KS_PAGES[pg.i + 1];
+  if (pg.div) { ksReadDivider(pg, prev, next, el); return; }
   const sumCached = ksLoad(KS_SUM_KEY)[ksSumKey('pg' + n, ksPageText(pg))];
   const first = pg.items[0].sec;
   const hasOpen = pg.items.some(it => it.head && it.sec.idx === 0);
@@ -230,7 +235,7 @@ function ksReadPage(n) {
     <div class="ks-tools">
       <div class="ks-bar2">
         <a class="ks-bi" href="#" aria-label="Kembali ke daftar isi" title="Daftar isi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
-        <label class="ks-bpg"><span class="ks-bpg-t">${pg.app ? 'Lampiran ' + pg.label : 'Hal. ' + n}<small>${pg.app ? '' : ' / ' + KS_LAST}</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>${p.app ? 'Lampiran ' + p.label : 'Hal. ' + p.n + ' / ' + KS_LAST}</option>`).join('')}</select></label>
+        <label class="ks-bpg"><span class="ks-bpg-t">${pg.app ? 'Lampiran ' + pg.label : 'Hal. ' + n}<small>${pg.app ? '' : ' / ' + KS_LAST}</small></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === n ? ' selected' : ''}>${p.div ? '◆ ' + p.label : p.app ? 'Lampiran ' + p.label : 'Hal. ' + p.n + ' / ' + KS_LAST}</option>`).join('')}</select></label>
         <button class="ks-bi" aria-label="Rangkum halaman ini" title="Rangkum halaman ini" onclick="ksSummarizePage()"><span class="ks-star">✦</span><span class="ks-lbl">Rangkum</span></button>
         <button class="ks-bi" aria-label="Pengaturan baca" title="Tampilan" onclick="ksToggleTools(event)"><span class="ks-aa">Aa</span></button>
       </div>
@@ -248,8 +253,8 @@ function ksReadPage(n) {
       <div class="ks-folio">${n}</div>
     </article>
     <nav class="ks-nav">
-      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${!prev.app && !pg.app && prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>${prev.app ? 'Lampiran ' : 'Hal. '}${prev.label} · ${ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
-      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${!next.app && !pg.app && next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>${next.app ? 'Lampiran ' : 'Hal. '}${next.label} · ${ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
+      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${!prev.app && !prev.div && !pg.app && prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>${prev.div ? ksEsc(ksPgName(prev)) : ksPgName(prev) + ' · ' + ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
+      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${!next.app && !next.div && !pg.app && next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>${next.div ? ksEsc(ksPgName(next)) : ksPgName(next) + ' · ' + ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
     </nav>`;
   ksApplyPrefs();
   document.getElementById('ksBody').onclick = ksWordClick;
@@ -268,6 +273,23 @@ function ksReadPage(n) {
     KS_JUMP = null;
     if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1800); return; }
   }
+  window.scrollTo(0, 0);
+}
+function ksReadDivider(pg, prev, next, el) {
+  const nm = p => ksEsc(ksPgName(p)) + (p.div ? '' : ' · ' + ksEsc(ksPageLabel(p)));
+  el.innerHTML = `
+    <div class="ks-tools"><div class="ks-bar2">
+      <a class="ks-bi" href="#" aria-label="Kembali ke daftar isi" title="Daftar isi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+      <label class="ks-bpg"><span class="ks-bpg-t">◆ ${ksEsc(pg.label)}</span><select aria-label="Pilih halaman" onchange="ksGoPage(this.value)">${KS_PAGES.map(p => `<option value="${p.n}"${p.n === pg.n ? ' selected' : ''}>${p.div ? '◆ ' + p.label : p.app ? 'Lampiran ' + p.label : 'Hal. ' + p.n + ' / ' + KS_LAST}</option>`).join('')}</select></label>
+    </div></div>
+    <article class="ks-page ks-divpage"><div class="ks-div"><span class="ks-div-l">${ksEsc(pg.label)}</span>${pg.sub ? `<b class="ks-div-s">${ksEsc(pg.sub)}</b>` : ''}</div></article>
+    <nav class="ks-nav">
+      ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya</small><span>${nm(prev)}</span></a>` : '<span></span>'}
+      ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>Berikutnya →</small><span>${nm(next)}</span></a>` : '<span></span>'}
+    </nav>`;
+  const art = el.querySelector('.ks-page'); let sx = 0, sy = 0;
+  art.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  art.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && Math.abs(dx) > Math.abs(dy) * 2) ksStep(dx < 0 ? 1 : -1); }, { passive: true });
   window.scrollTo(0, 0);
 }
 function ksGoPage(n) { n = parseInt(n); if (KS_PAGE[n]) location.hash = '#p' + n; }
@@ -308,7 +330,7 @@ function ksHits(q, f) {
     if (f.ch.length && !f.ch.includes(String(s.ch.n))) return;
     if ((q ? ksFlat(s.id + ksPlain(s.t)).includes(q) : (f.where.length === 1 && f.where[0] === 'judul')) && where.includes('judul') && !f.types.length) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
     s.b.forEach((b, i) => {
-      if (b[0] === 'tbl' || b[0] === 'pb') return;
+      if (b[0] === 'tbl' || b[0] === 'pb' || b[0] === 'div') return;
       if (f.types.length && !f.types.includes(b[0] === 'pc' ? 'p' : b[0])) return;
       const tr = b[0] !== 'f' && typeof b[2] === 'string' ? b[2] : '';   // elemen ke-3 blok 'f' = path gambar, bukan terjemahan
       if (!q) {   // tanpa kata kunci: daftar blok sesuai "Cari di" (hanya Terjemahan → tampilkan terjemahannya)
@@ -330,7 +352,7 @@ function ksInitFilter() {
     title: 'Filter',
     groups: [
       { key: 'where', label: 'CARI DI', type: 'multi', options: [{ v: 'jp', t: 'Teks Jepang' }, { v: 'id', t: 'Terjemahan' }, { v: 'judul', t: 'Judul' }], hint: 'Kosong = cari di semuanya.' },
-      { key: 'ch', label: 'BAB', type: 'multi', options: chs.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : 'Bab ' + c.n })) },
+      { key: 'ch', label: 'BAB', type: 'multi', options: chs.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : c.n > 10 ? 'Bab ' + Math.floor(c.n / 10) + ' · ' + ksPlain(c.title) : 'Bab ' + c.n })) },
       { key: 'types', label: 'JENIS BAGIAN', type: 'multi', options: Object.keys(KS_TYPE_LABEL).map(k => ({ v: k, t: KS_TYPE_LABEL[k] })), hint: 'Memilih jenis bagian menyembunyikan hasil dari judul sub-bab.' }
     ],
     count: st => ksHits(ksQuery(), st).length,
@@ -440,7 +462,7 @@ function ksRefreshTokens() { if (!KS_CUR || document.getElementById('ksRead').hi
 
 // ─── rangkuman AI ───
 function ksBlocksText(blocks) {
-  return blocks.filter(b => b[0] !== 'pb').map(b => {
+  return blocks.filter(b => b[0] !== 'pb' && b[0] !== 'div').map(b => {
     if (b[0] === 'tbl') return b[1].map(r => r.map(ksPlain).join(' | ')).join('\n');
     return ksPlain(b[1]);   // Jepang saja: terjemahan/path gambar (b[2]) tidak dikirim ke AI supaya muat di batas token
   }).join('\n');
