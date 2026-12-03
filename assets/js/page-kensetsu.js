@@ -1,5 +1,5 @@
 /* gaya lembar pemisah (Pembuka / Doboku / Kenchiku / Lifeline) disuntik di sini supaya style.css tidak perlu diubah */
-(function () { if (document.getElementById('ks-div-css')) return; const st = document.createElement('style'); st.id = 'ks-div-css'; st.textContent = '.ks-divpage{display:flex;align-items:center;justify-content:center;min-height:55vh}.ks-div{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:2rem 1rem}.ks-div-l{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:.12em;color:var(--text)}.ks-div-l::before,.ks-div-l::after{content:\'◆\';font-size:.8rem;color:var(--accent);margin:0 .9rem;vertical-align:middle}.ks-div-s{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.3em;color:var(--text3);font-weight:400}'; document.head.appendChild(st); })();
+(function () { if (document.getElementById('ks-div-css')) return; const st = document.createElement('style'); st.id = 'ks-div-css'; st.textContent = '.ks-grp{display:flex;flex-direction:column;gap:.15rem;margin:1.6rem 0 .4rem;padding:.7rem .9rem;border-left:4px solid var(--accent,#c0392b);border-radius:6px;background:var(--bg2,rgba(127,127,127,.12))}.ks-grp b{font-family:var(--font-display);font-size:1.15rem}.ks-grp span{font-size:.82rem;opacity:.75}.ks-divpage{display:flex;align-items:center;justify-content:center;min-height:55vh}.ks-div{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:2rem 1rem}.ks-div-l{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:.12em;color:var(--text)}.ks-div-l::before,.ks-div-l::after{content:\'◆\';font-size:.8rem;color:var(--accent);margin:0 .9rem;vertical-align:middle}.ks-div-s{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.3em;color:var(--text3);font-weight:400}.ks-fnav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.2rem 0 1.1rem}.ks-fchip{display:inline-flex;align-items:baseline;gap:.45rem;max-width:100%;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:.55rem 1rem;font-family:var(--font-mono);font-size:.84rem;cursor:pointer}.ks-fchip small{font-size:.68rem;color:var(--text3)}.ks-fchip:hover{border-color:var(--accent);color:var(--accent)}.ks-ftag{display:inline-block;margin-left:.55rem;padding:.1rem .55rem;border:1px solid var(--accent);border-radius:999px;font-size:.62rem;letter-spacing:.08em;color:var(--accent);vertical-align:middle}.ks-grp{scroll-margin-top:1rem}.ks-grp small{font-family:var(--font-mono);font-size:.7rem;opacity:.6}.fs-card{min-width:0}.fs-chip{max-width:100%;white-space:normal;text-align:left;line-height:1.35;overflow-wrap:anywhere}.fs-sep{flex-basis:100%;padding:.55rem .5rem .1rem;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.16em;color:var(--text3);text-transform:uppercase}.fs-sep:first-child{padding-top:.1rem}'; document.head.appendChild(st); })();
 // page-kensetsu.js — baca buku Kensetsu: daftar bab, pembaca, search, tap kata, rangkuman AI.
 // Data: KENSETSU (assets/kensetsu-data.js). Kamus: KAMUS_ALL (kamus-core.js). AI: callAI (ai-settings.js).
 const KS_WORDS_KEY = 'nihongo_ks_words';   // hasil "Tanya AI" per kata, disimpan lokal
@@ -9,6 +9,17 @@ let KS_LEX = null, KS_LEX_MAX = 2, KS_CACHE = null, KS_LOCAL = null;
 
 const KS_SECS = [];
 KENSETSU.chapters.forEach(ch => ch.sections.forEach((s, i) => KS_SECS.push({ ...s, ch, idx: i })));
+// bidang (Pembuka / Doboku / Kenchiku / Lifeline): tiap bab ikut bidang dari lembar pemisah ['div', ...] terakhir sebelum bab itu
+const KS_FIELDS = [];
+(function ksFields() {
+  let cur = null;
+  KENSETSU.chapters.forEach(ch => {
+    const f = ch.sections[0] && ch.sections[0].b && ch.sections[0].b[0];
+    if (f && f[0] === 'div') { cur = { i: KS_FIELDS.length, label: f[1], sub: f[2] || '', chapters: [] }; KS_FIELDS.push(cur); }
+    if (!cur) { cur = { i: 0, label: 'Umum', sub: '', chapters: [] }; KS_FIELDS.push(cur); }
+    ch.field = cur; cur.chapters.push(ch);
+  });
+})();
 function ksSec(id) { return KS_SECS.find(s => s.id === id) || null; }
 // halaman asli buku: penanda ['pb', N] di data → KS_PAGES[N-1] = {n, items:[{sec, idx:[indeks blok], head}]}
 const KS_PAGES = [], KS_BLOCKPAGE = {}, KS_PAGE = {};   // KS_PAGE[nomor halaman] = halaman (nomor boleh lompat)
@@ -34,7 +45,7 @@ let KS_CUR = 0;
 const ksGapTxt = (a, b) => 'hal. ' + a + (b > a ? '–' + b : '') + ' belum ada';
 const KS_LAST = (KS_PAGES.filter(p => !p.app && !p.div).pop() || { n: 0 }).n;
 const ksPgLb = n => (KS_PAGE[n] && KS_PAGE[n].label) || n;   // nomor halaman yang ditampilkan (lampiran: mis. T100)
-const ksChNo = n => n >= 90 ? '付録' : '第' + (n > 10 ? Math.floor(n / 10) : n) + '章';   // n ≥ 11 = bab versi bidang lain (61 = bab 6 Lifeline, 62 = bab 6 Kenchiku, dst.)       // bab ≥ 90 = lampiran (buku lain dari sensei)
+const ksChNo = n => n >= 90 ? '付録' : '第' + (n > 10 ? Math.floor(n / 10) : n) + '章';   // n ≥ 11 = bab versi bidang lain: puluhan = nomor bab (51 = bab 5 Kenchiku, 61 = bab 6 Kenchiku; 52 = bab 5 Lifeline, 62/72 = bab 6/7 Lifeline kalau sudah ada)       // bab ≥ 90 = lampiran (buku lain dari sensei)
 function ksPageOf(id, i) { return KS_BLOCKPAGE[id + '_' + i]; }
 function ksEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 function ksPlain(s) { return String(s).replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1'); }
@@ -146,19 +157,26 @@ function ksRender(raw) {
 function ksRb(raw) { const { plain: t, ann } = ksParse(raw); return ksInner(t, 0, t.length, ann); }
 
 // ─── daftar isi (目次) ───
+// kelompok (Pembuka / Doboku / Kenchiku / …) = bab yang sub-bab pertamanya diawali blok ['div', label, sub]
+function ksGrpHead(ch) { const fd = ch.field; if (!fd || fd.chapters[0] !== ch) return ''; return `<div class="ks-grp" id="ksF${fd.i}"><b>${ksEsc(fd.label)}</b>${fd.sub ? `<span>${ksEsc(fd.sub)}</span>` : ''}<small>${fd.chapters.length} bab</small></div>`; }
+function ksJumpField(i) { const e = document.getElementById('ksF' + i); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+const ksChNum = n => n > 10 ? Math.floor(n / 10) : n;
+// id buku bidang lain berawalan T (Kenchiku) / L (Lifeline): T5.1.1 = 5.1.1 di buku Kenchiku supaya tidak bentrok dengan id buku utama; di daftar isi awalan T disembunyikan
+const ksIdLb = id => /^[TL]\d+$/.test(id) ? '·' : id.replace(/^[TL](?=\d)/, '');
 function ksList() {
   const el = document.getElementById('ksList');
-  el.innerHTML = '<div class="ks-toc">' + KENSETSU.chapters.map(ch => `
+  const nav = KS_FIELDS.length > 1 ? '<nav class="ks-fnav" aria-label="Bidang">' + KS_FIELDS.map(fd => `<button class="ks-fchip" onclick="ksJumpField(${fd.i})">${ksEsc(fd.label)}<small>${fd.chapters.length} bab</small></button>`).join('') + '</nav>' : '';
+  el.innerHTML = '<div class="ks-toc">' + nav + KENSETSU.chapters.map(ch => ksGrpHead(ch) + `
     <section class="ks-ch">
       <div class="ks-ch-head">
-        <div class="ks-ch-no">${ksChNo(ch.n)}</div>
+        <div class="ks-ch-no">${ksChNo(ch.n)}${KS_FIELDS.length > 1 ? `<span class="ks-ftag">${ksEsc(ch.field.label)}</span>` : ''}</div>
         <div class="ks-ch-t">${ksRb(ch.title)}</div>
         <button class="ks-btn ks-btn-sm" onclick="ksSummarizeChapter(${ch.n})">✦ Rangkum bab</button>
       </div>
       <div class="ks-sum" id="ksChSum${ch.n}" hidden></div>
       ${KS_SECS.filter(x => x.ch === ch && !x.nohead).map(s => `
         <a class="ks-row ks-d${s.id.split('.').length}" href="#p${s.startPage}">
-          <span class="ks-row-n">${s.id}</span>
+          <span class="ks-row-n">${ksIdLb(s.id)}</span>
           <span class="ks-row-t">${ksRb(s.t)}</span>
           <span class="ks-row-dots"></span>
           <span class="ks-row-p">${ksPgLb(s.startPage)}</span>
@@ -321,12 +339,13 @@ function ksOpen(id, paraIdx) {
 // ─── search: jp (tanpa furigana) + terjemahan + judul sub-bab, dengan filter (komponen filter-sheet) ───
 let KS_SEARCH_T = null, KS_FS = null;
 const KS_TYPE_LABEL = { p: 'Paragraf', h: 'Judul kecil', li: 'Butir', f: 'Keterangan gambar' };
-function ksFilterState() { return KS_FS ? KS_FS.getState() : { where: [], ch: [], types: [] }; }
+function ksFilterState() { return KS_FS ? KS_FS.getState() : { where: [], field: [], ch: [], types: [] }; }
 function ksFlat(s) { return String(s).toLowerCase().replace(/\s+/g, ''); }
 function ksHits(q, f) {
   const where = f.where.length ? f.where : ['jp', 'id', 'judul'];
   const hits = [];
   KS_SECS.forEach(s => {
+    if (f.field && f.field.length && !f.field.includes(String(s.ch.field.i))) return;
     if (f.ch.length && !f.ch.includes(String(s.ch.n))) return;
     if ((q ? ksFlat(s.id + ksPlain(s.t)).includes(q) : (f.where.length === 1 && f.where[0] === 'judul')) && where.includes('judul') && !f.types.length) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
     s.b.forEach((b, i) => {
@@ -352,7 +371,8 @@ function ksInitFilter() {
     title: 'Filter',
     groups: [
       { key: 'where', label: 'CARI DI', type: 'multi', options: [{ v: 'jp', t: 'Teks Jepang' }, { v: 'id', t: 'Terjemahan' }, { v: 'judul', t: 'Judul' }], hint: 'Kosong = cari di semuanya.' },
-      { key: 'ch', label: 'BAB', type: 'multi', options: chs.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : c.n > 10 ? 'Bab ' + Math.floor(c.n / 10) + ' · ' + ksPlain(c.title) : 'Bab ' + c.n })) },
+      ...(KS_FIELDS.length > 1 ? [{ key: 'field', label: 'BIDANG', type: 'multi', options: KS_FIELDS.map(fd => ({ v: String(fd.i), t: fd.label })), hint: 'Kosong = semua bidang.' }] : []),
+      { key: 'ch', label: 'BAB', type: 'multi', options: [].concat(...KS_FIELDS.map(fd => (KS_FIELDS.length > 1 ? [{ sep: fd.label }] : []).concat(fd.chapters.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : 'Bab ' + ksChNum(c.n) }))))) },
       { key: 'types', label: 'JENIS BAGIAN', type: 'multi', options: Object.keys(KS_TYPE_LABEL).map(k => ({ v: k, t: KS_TYPE_LABEL[k] })), hint: 'Memilih jenis bagian menyembunyikan hasil dari judul sub-bab.' }
     ],
     count: st => ksHits(ksQuery(), st).length,
