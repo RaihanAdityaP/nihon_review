@@ -8,7 +8,7 @@
 //         hint: 'teks bantuan di bawah kartu',                       // string atau fn(state) → string
 //         visibleIf: s => true },                                    // opsional, untuk grup bergantung
 //       { key:'jlpt', label:'JLPT', type:'multi',                    // 'multi' = boleh banyak; kosong = tanpa filter
-//         options:[{v:'n5',t:'N5'},{v:'n4',t:'N4'}] }
+//         options:[{v:'n5',t:'N5'},{v:'n4',t:'N4'}] }   // opsional: {sep:'Judul'} = baris pemisah (bukan pilihan)
 //     ],
 //     initial: {},                                  // state awal, mis. {jlpt:['n5']}
 //     count: state => 123,                          // jumlah hasil untuk tombol bawah (opsional)
@@ -47,7 +47,7 @@ function createFilterSheet(cfg) {
       const hint = typeof g.hint === 'function' ? g.hint(state) : g.hint;
       return `<div class="fs-group">
         <div class="fs-label">${esc(g.label)}</div>
-        <div class="fs-card">${g.options.map(o => `<button class="fs-chip${selected(g, o.v) ? ' on' : ''}" data-k="${esc(g.key)}" data-v="${esc(o.v)}" aria-pressed="${selected(g, o.v)}">${esc(o.t)}</button>`).join('')}</div>
+        <div class="fs-card">${g.options.map(o => o.sep ? `<div class="fs-sep">${esc(o.sep)}</div>` : `<button class="fs-chip${selected(g, o.v) ? ' on' : ''}" data-k="${esc(g.key)}" data-v="${esc(o.v)}" aria-pressed="${selected(g, o.v)}">${esc(o.t)}</button>`).join('')}</div>
         ${hint ? `<div class="fs-hint">${esc(hint)}</div>` : ''}
       </div>`;
     }).join('');
