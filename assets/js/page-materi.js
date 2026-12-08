@@ -1,9 +1,9 @@
 // page-materi.js — bagian dari NihonReview
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 // MATERI (kamus terpadu) — kotoba, kata kerja, kata sifat, counter dalam satu tempat,
 // disaring pakai tombol filter (jenis kata, JLPT, sumber, dan khusus kata kerja: kelompok & 自動詞/他動詞).
 // Kata kerja dari Buku otomatis ikut masuk (lihat kamus-core.js).
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 const KAMUS_VISIBLE_SOURCES = new Set(['Kotoba', 'Kata Kerja', 'Kata Sifat', 'Counter']);
 let kamusPage = 1;
 const KAMUS_PAGE_SIZE = 40;
@@ -91,13 +91,13 @@ function renderKamusResults(resetPage) {
   bindKamusItemClicks(el);
 }
 
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 // JELAJAHI — pilih dari daftar, bukan cari satu-satu. Tiga pintu, satu lembar:
 //   Tema       : 77 tema kotoba materi (Hewan, Makanan, Waktu, …)
 //   Kata kerja : kelompok I/II/III, 自動詞/他動詞, dan sumber
 //   Buku       : kotoba tiap kyoukasho (Buku Modul, Irodori, Irodori A2, SSW Kensetsu) per bab dan tema
 // Pilihan memakai filter yang sama dengan hasil pencarian, jadi bisa digabung dengan kolom cari dan JLPT.
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 const KT_TEMA = new Set(), KT_BUKU = new Set();
 let ktList = null, ktBk = null, ktSort = 'asli', ktMode = 'tema', ktBook = null;
 const ktEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
