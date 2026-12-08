@@ -120,6 +120,6 @@ function toggleMenu() {
 
 function closeMenu() {
   document.getElementById('drawer').classList.remove('open');
-  document.getElementById('overlay'.replace('overlay','drawerOverlay')).classList.remove('open');
+  document.getElementById('drawerOverlay').classList.remove('open');
   document.getElementById('burgerBtn').classList.remove('open');
 }
