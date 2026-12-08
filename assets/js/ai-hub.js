@@ -1,9 +1,9 @@
 // ai-hub.js — bagian dari NihonReview (dipecah dari app.js)
 const AI_TAB_KEY = 'nihongo_last_ai_tab';
 
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 // TAB HALAMAN AI (Latihan Soal / Chatbot / Menulis / Kensetsu)
-// ───────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────
 function aiSwitchTab(tab, btn) {
   document.getElementById('aiPanelLatihan').style.display = tab === 'latihan' ? 'block' : 'none';
   document.getElementById('aiPanelChat').style.display = tab === 'chat' ? 'block' : 'none';
