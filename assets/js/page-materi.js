@@ -1,36 +1,21 @@
 // page-materi.js — bagian dari NihonReview
 // ─────────────────────────────────────────────────────
-// MATERI (kamus terpadu) — kotoba, kata kerja, kata sifat, counter dalam satu tempat,
-// disaring pakai tombol filter (jenis kata, JLPT, sumber, dan khusus kata kerja: kelompok & 自動詞/他動詞).
+// MATERI (kamus terpadu) — kotoba, kata kerja, kata sifat, counter dalam satu tempat.
+// Tidak ada lagi tombol filter / pill jenis kata: memilih dilakukan lewat EMPAT KOTAK di bawah kolom cari
+//   Tema · Kata kerja · Kata sifat · Buku   (lihat bagian JELAJAHI di bawah file ini).
 // Kata kerja dari Buku otomatis ikut masuk (lihat kamus-core.js).
 // ─────────────────────────────────────────────────────
 const KAMUS_VISIBLE_SOURCES = new Set(['Kotoba', 'Kata Kerja', 'Kata Sifat', 'Counter']);
 let kamusPage = 1;
 const KAMUS_PAGE_SIZE = 40;
-let kamusFilter = null;
+let kamusFilter = null;   // sekarang cuma bar pencarian (kolom cari + riwayat); tidak ada grup filter
 
 let kamusLastCount = 0;
 function initKamusFilters() {
-  kamusFilter = createFilterBar(document.getElementById('kamusFilters'), [
-    { id: 'jenis', label: 'Jenis kata', options: [['Kata Kerja', 'Kata Kerja'], ['Kotoba', 'Kotoba'], ['Kata Sifat', 'Kata Sifat'], ['Counter', 'Counter']] },
-    { id: 'kk', label: 'Kelompok', options: [['1', 'Kelompok I'], ['2', 'Kelompok II'], ['3', 'Kelompok III']], show: () => kamusFilter && kamusFilter.has('jenis', 'Kata Kerja'),
-      hiddenHint: () => (kamusFilter && !kamusFilter.has('jenis', 'Kata Sifat')) ? 'Pilih “Kata Kerja” atau “Kata Sifat” pada Jenis kata untuk filter lanjutan (kelompok, 自動詞 / 他動詞, い / な).' : '' },
-    { id: 'vt', label: 'Jenis kata kerja', options: [['jidoushi', '自動詞 Jidoushi'], ['tadoushi', '他動詞 Tadoushi'], ['none', 'Belum diberi jenis']], show: () => kamusFilter && kamusFilter.has('jenis', 'Kata Kerja') },
-    { id: 'ks', label: 'Jenis kata sifat', options: [['i', 'い (adjektiva-i)'], ['na', 'な (adjektiva-na)']], show: () => kamusFilter && kamusFilter.has('jenis', 'Kata Sifat') },
-    { id: 'lv', label: 'JLPT', options: FILTER_LEVEL_OPTIONS },
-    { id: 'src', label: 'Sumber', options: [['Materi', 'Materi']].concat(Object.values(BOOKS).map(b => [b.label, b.label])) }
-  ], () => renderKamusResults(true), {
-    quick: 'jenis',
+  kamusFilter = createFilterBar(document.getElementById('kamusFilters'), [], () => renderKamusResults(true), {
     countFn: () => kamusLastCount,
     search: { inputId: 'kamusSearchInput', placeholder: 'Cari kana, romaji, kanji, arti, atau n5 / n4…', historyKey: 'materi', onInput: () => renderKamusResults(true) }
   });
-  kamusFilter.render();
-  // tautan lama / pintasan: materi/?jenis=kata-kerja langsung memilih filter Kata Kerja
-  try {
-    const j = new URLSearchParams(location.search).get('jenis');
-    const map = { 'kata-kerja': 'Kata Kerja', kotoba: 'Kotoba', 'kata-sifat': 'Kata Sifat', counter: 'Counter' };
-    if (j && map[j]) kamusFilter.state.jenis.add(map[j]);
-  } catch (e) {}
   kamusFilter.render();
   ktInitFromUrl(); ktRenderBar();
 }
@@ -45,18 +30,20 @@ function kamusGoPage(p) {
 }
 function kamusToggleJump(el, totalPages) { pagerToggleJump(el, totalPages, 'kamusGoPage', 'renderKamusResults'); }
 
-function kamusMatches(w, f, q, lvQ) {
-  if (f.any('jenis') ? !f.has('jenis', w.source) : !KAMUS_VISIBLE_SOURCES.has(w.source)) return false;
-  if (lvQ) { if (String(w.lv) !== lvQ) return false; } else if (!filterLevelMatch(f.state.lv, w.lv)) return false;
-  if (f.any('src') && !f.has('src', w.src || 'Materi')) return false;
-  if (KT_TEMA.size && !(w.source === 'Kotoba' && (w.src || 'Materi') === 'Materi' && KT_TEMA.has(w.group))) return false;   // tema kotoba (lihat bagian bawah file)
-  if (KT_BUKU.size && !(w.source === 'Kotoba' && KT_BUKU.has(w.group))) return false;   // bab/tema buku (lihat bagian bawah file)
-  if (f.any('ks') && !(w.source === 'Kata Sifat' && f.has('ks', w.ks))) return false;
-  if (f.any('kk') && !(w.source === 'Kata Kerja' && f.has('kk', String(w.kk)))) return false;
-  if (f.any('vt')) {
+function kamusMatches(w, q, lvQ) {
+  if (!KAMUS_VISIBLE_SOURCES.has(w.source)) return false;
+  if (lvQ && String(w.lv) !== lvQ) return false;
+  if (KT_TEMA.size && !(w.source === 'Kotoba' && (w.src || 'Materi') === 'Materi' && KT_TEMA.has(w.group))) return false;   // tema kotoba
+  if (KT_BUKU.size && !(w.source === 'Kotoba' && KT_BUKU.has(w.group))) return false;                                       // bab/tema buku
+  if (KT_KS.size && !(w.source === 'Kata Sifat' && KT_KS.has(w.ks))) return false;                                          // kata sifat い / な
+  if (KT_KK.size || KT_VT.size || KT_SRC.size) {                                                                             // kata kerja
     if (w.source !== 'Kata Kerja') return false;
-    const ok = (f.has('vt', 'jidoushi') && vbTypeMatches(w.type, 'jidoushi')) || (f.has('vt', 'tadoushi') && vbTypeMatches(w.type, 'tadoushi')) || (f.has('vt', 'none') && !w.type);
-    if (!ok) return false;
+    if (KT_KK.size && !KT_KK.has(String(w.kk))) return false;
+    if (KT_SRC.size && !KT_SRC.has(w.src || 'Materi')) return false;
+    if (KT_VT.size) {
+      const ok = (KT_VT.has('jidoushi') && vbTypeMatches(w.type, 'jidoushi')) || (KT_VT.has('tadoushi') && vbTypeMatches(w.type, 'tadoushi')) || (KT_VT.has('none') && !w.type);
+      if (!ok) return false;
+    }
   }
   if (!q) return true;
   return (w.kana || '').toLowerCase().includes(q) || (w.romaji || '').toLowerCase().includes(q) || (w.kanji || '').includes(q) || (w.arti || '').toLowerCase().includes(q) || (w.group || '').toLowerCase().includes(q) ||
@@ -73,9 +60,8 @@ function renderKamusResults(resetPage) {
   let lvQ = '';
   const lvQuery = q.match(/^n([1-5])$/);
   if (lvQuery) { lvQ = lvQuery[1]; q = ''; }
-  const filtered = KAMUS_ALL.filter(w => kamusMatches(w, kamusFilter, q, lvQ));
+  const filtered = KAMUS_ALL.filter(w => kamusMatches(w, q, lvQ));
   kamusLastCount = filtered.length;
-  kamusFilter.refreshCount();
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / KAMUS_PAGE_SIZE));
   if (kamusPage > totalPages) kamusPage = totalPages;
@@ -92,19 +78,25 @@ function renderKamusResults(resetPage) {
 }
 
 // ─────────────────────────────────────────────────────
-// JELAJAHI — pilih dari daftar, bukan cari satu-satu. Tiga pintu, satu lembar:
-//   Tema       : 77 tema kotoba materi (Hewan, Makanan, Waktu, …)
-//   Kata kerja : kelompok I/II/III, 自動詞/他動詞, dan sumber
-//   Buku       : kotoba tiap kyoukasho (Buku Modul, Irodori, Irodori A2, SSW Kensetsu) per bab dan tema
-// Pilihan memakai filter yang sama dengan hasil pencarian, jadi bisa digabung dengan kolom cari dan JLPT.
+// JELAJAHI — pilih dari daftar, bukan cari satu-satu. Empat kotak, satu lembar tiap kotak:
+//   Tema        : tema kotoba materi (Hewan, Makanan, Waktu, …)
+//   Kata kerja  : kelompok I/II/III, 自動詞/他動詞, dan sumber
+//   Kata sifat  : い (adjektiva-i) dan な (adjektiva-na)
+//   Buku        : kotoba tiap buku (Buku Modul, Irodori, Irodori A2, SSW Kensetsu) per bab dan tema
+// Setiap lembar punya tombol "Pilih semua". Pilihan bisa digabung dengan kolom cari (dan ketik n5 / n4 untuk level).
+// Satu kotak aktif dalam satu waktu: memilih di kotak lain otomatis membuang pilihan kotak sebelumnya.
 // ─────────────────────────────────────────────────────
-const KT_TEMA = new Set(), KT_BUKU = new Set();
+const KT_TEMA = new Set(), KT_BUKU = new Set(), KT_KK = new Set(), KT_VT = new Set(), KT_SRC = new Set(), KT_KS = new Set();
+const KT_SETS = { tema: KT_TEMA, buku: KT_BUKU, kk: KT_KK, vt: KT_VT, src: KT_SRC, ks: KT_KS };   // id bagian → set pilihannya
+const KT_MODE_SETS = { tema: ['tema'], buku: ['buku'], kk: ['kk', 'vt', 'src'], ks: ['ks'] };       // kotak → id bagian miliknya
 let ktList = null, ktBk = null, ktSort = 'asli', ktMode = 'tema', ktBook = null;
 const ktEsc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ktMono = n => (String(n).trim().charAt(0) || '?').toUpperCase();   // huruf pertama sebagai penanda kartu
 const KT_ROMAN = { '1': 'I', '2': 'II', '3': 'III' };
-const KT_TITLES = { tema: 'Tema kotoba', kk: 'Kata kerja', buku: 'Buku dan bab' };
-const KT_HINTS = { tema: 'Cari tema… (mis. makanan, waktu)', kk: 'Cari kelompok atau sumber…', buku: 'Cari bab atau tema di buku ini…' };
+const KT_TITLES = { tema: 'Tema kotoba', kk: 'Kata kerja', ks: 'Kata sifat', buku: 'Buku dan bab' };
+const KT_HINTS = { tema: 'Cari tema… (mis. makanan, waktu)', kk: 'Cari kelompok atau sumber…', ks: 'Cari jenis kata sifat…', buku: 'Cari bab atau tema di buku ini…' };
+const KT_NOUN = { tema: 'tema', buku: 'tema buku', kk: 'pilihan', vt: 'pilihan', src: 'sumber', ks: 'pilihan' };
+const ktSetFor = (m, s) => KT_SETS[s || m];
 
 // ── data ──
 function ktBuildList() {   // tema kotoba materi
@@ -132,59 +124,80 @@ function ktBukuData() {    // [{ src, n, babs:[{ bab, n, items:[{ group, name, n
   ktBk = Array.from(books.values()).map(b => ({ src: b.src, n: b.n, babs: Array.from(b.babs.values()).sort((x, y) => num(x.bab) - num(y.bab)).map(x => ({ bab: x.bab, n: x.n, items: Array.from(x.items.values()) })) }));
   return ktBk;
 }
-function ktKkData() {      // bagian-bagian untuk kata kerja; tiap item = satu nilai di filter yang sudah ada
+function ktBookKeys(b) { return b ? b.babs.reduce((a, bab) => a.concat(bab.items.map(i => i.group)), []) : []; }   // semua tema dalam satu buku
+function ktSections(mode) {   // bagian-bagian untuk kotak kata kerja / kata sifat; tiap item = satu nilai di set pilihan
   buildKamusIndex();
+  if (mode === 'ks') {
+    const ks = KAMUS_ALL.filter(w => w.source === 'Kata Sifat'), cnt = k => ks.filter(w => w.ks === k).length;
+    return [{ id: 'ks', title: 'Jenis', items: [['i', 'い (adjektiva-i)', 'い'], ['na', 'な (adjektiva-na)', 'な']].map(([k, l, ic]) => ({ key: k, name: l, icon: ic, n: cnt(k) })) }];
+  }
   const kk = KAMUS_ALL.filter(w => w.source === 'Kata Kerja'), cnt = fn => kk.filter(fn).length;
   const srcs = [['Materi', 'Materi']].concat(Object.values(BOOKS).map(b => [b.label, b.label]));
   return [
-    { id: 'kk', title: 'Kelompok', items: [['1', 'Kelompok I'], ['2', 'Kelompok II'], ['3', 'Kelompok III']].map(([k, l]) => ({ key: k, name: l, n: cnt(w => String(w.kk) === k) })) },
-    { id: 'vt', title: '自動詞 / 他動詞', items: [['jidoushi', '自動詞 Jidoushi'], ['tadoushi', '他動詞 Tadoushi'], ['none', 'Belum diberi jenis']].map(([k, l]) => ({ key: k, name: l, n: cnt(w => k === 'none' ? !w.type : vbTypeMatches(w.type, k)) })) },
-    { id: 'src', title: 'Sumber', items: srcs.map(([k, l]) => ({ key: k, name: l, n: cnt(w => (w.src || 'Materi') === k) })).filter(x => x.n > 0) }
+    { id: 'kk', title: 'Kelompok', items: [['1', 'Kelompok I'], ['2', 'Kelompok II'], ['3', 'Kelompok III']].map(([k, l]) => ({ key: k, name: l, icon: KT_ROMAN[k], n: cnt(w => String(w.kk) === k) })) },
+    { id: 'vt', title: '自動詞 / 他動詞', items: [['jidoushi', '自動詞 Jidoushi', '自'], ['tadoushi', '他動詞 Tadoushi', '他'], ['none', 'Belum diberi jenis', '–']].map(([k, l, ic]) => ({ key: k, name: l, icon: ic, n: cnt(w => k === 'none' ? !w.type : vbTypeMatches(w.type, k)) })) },
+    { id: 'src', title: 'Sumber', items: srcs.map(([k, l]) => ({ key: k, name: l, icon: ktMono(l), n: cnt(w => (w.src || 'Materi') === k) })).filter(x => x.n > 0) }
   ];
 }
-function ktKkSel() { const s = kamusFilter ? kamusFilter.state : null; return s ? (s.kk.size + s.vt.size) : 0; }
-function ktCount(mode) { return mode === 'tema' ? KT_TEMA.size : mode === 'buku' ? KT_BUKU.size : ktKkSel(); }
+function ktCount(mode) { return KT_MODE_SETS[mode].reduce((a, id) => a + KT_SETS[id].size, 0); }
+function ktSubFor(mode) {
+  if (mode === 'tema') return ktBuildList().length + ' tema';
+  if (mode === 'kk') return 'kelompok · jenis';
+  if (mode === 'ks') return 'い · な';
+  return ktBukuData().reduce((a, b) => a + b.babs.length, 0) + ' bab';
+}
 
 // ── pilihan ──
-function ktSyncJenis(kind) {   // memilih sesuatu = samakan pill "Jenis kata" dan buang filter lanjutan yang tidak relevan
-  if (!kamusFilter) return;
-  const st = kamusFilter.state;
-  st.jenis.clear(); st.jenis.add(kind);
-  if (kind === 'Kotoba') { ['kk', 'vt', 'ks', 'src'].forEach(id => st[id] && st[id].clear()); }
-  kamusFilter.render();
+function ktExclusive(mode) {   // satu kotak aktif: buang pilihan di kotak lain
+  Object.keys(KT_MODE_SETS).forEach(m => { if (m !== mode) KT_MODE_SETS[m].forEach(id => KT_SETS[id].clear()); });
 }
 function ktInitFromUrl() {
-  try { const t = new URLSearchParams(location.search).get('tema'); if (t && ktBuildList().some(x => x.name === t)) KT_TEMA.add(t); } catch (e) {}
-  if (KT_TEMA.size) ktSyncJenis('Kotoba');
+  try {
+    const q = new URLSearchParams(location.search);
+    const t = q.get('tema'); if (t && ktBuildList().some(x => x.name === t)) { ktExclusive('tema'); KT_TEMA.add(t); }
+    // tautan lama: materi/?jenis=kata-kerja atau kata-sifat → langsung memilih semuanya
+    const j = q.get('jenis');
+    if (j === 'kata-kerja') { ktExclusive('kk'); ['1', '2', '3'].forEach(k => KT_KK.add(k)); }
+    else if (j === 'kata-sifat') { ktExclusive('ks'); ['i', 'na'].forEach(k => KT_KS.add(k)); }
+  } catch (e) {}
 }
 function ktPick(mode, sec, key) {
-  if (mode === 'tema') { KT_BUKU.clear(); if (KT_TEMA.has(key)) KT_TEMA.delete(key); else KT_TEMA.add(key); if (KT_TEMA.size) ktSyncJenis('Kotoba'); }
-  else if (mode === 'buku') { KT_TEMA.clear(); if (KT_BUKU.has(key)) KT_BUKU.delete(key); else KT_BUKU.add(key); if (KT_BUKU.size) ktSyncJenis('Kotoba'); }
-  else if (kamusFilter) {
-    KT_TEMA.clear(); KT_BUKU.clear();
-    const set = kamusFilter.state[sec]; if (set.has(key)) set.delete(key); else set.add(key);
-    const st = kamusFilter.state; st.jenis.clear(); st.jenis.add('Kata Kerja'); if (st.ks) st.ks.clear(); kamusFilter.render();
-  }
+  ktExclusive(mode);
+  const set = ktSetFor(mode, sec);
+  if (set.has(key)) set.delete(key); else set.add(key);
+}
+function ktToggleMany(set, keys) {   // semua sudah terpilih → lepas semuanya; selain itu → pilih semuanya
+  const all = keys.length > 0 && keys.every(k => set.has(k));
+  keys.forEach(k => all ? set.delete(k) : set.add(k));
+}
+function ktAllKeys(mode, sec, q) {   // kunci yang dicakup tombol "Pilih semua" (mengikuti kata di kolom cari lembar)
+  if (mode === 'tema') return ktBuildList().filter(x => !q || x.name.toLowerCase().includes(q)).map(x => x.name);
+  if (mode === 'buku') return ktBookKeys(ktBukuData().find(x => x.src === ktBook));   // satu buku utuh, tidak terpengaruh kolom cari
+  const s = ktSections(mode).find(x => x.id === sec);
+  return s ? s.items.filter(i => !q || i.name.toLowerCase().includes(q) || s.title.toLowerCase().includes(q)).map(i => i.key) : [];
+}
+function ktAll(el) {   // tombol "Pilih semua" (tema / kata kerja / kata sifat / satu buku)
+  const m = el.dataset.m, s = el.dataset.s || '';
+  const qEl = document.getElementById('ktQ'), q = qEl ? qEl.value.trim().toLowerCase() : '';
+  ktExclusive(m);
+  ktToggleMany(ktSetFor(m, s), ktAllKeys(m, s, q));
+  ktAfter();
 }
 function ktPickBab(book, bab) {   // pilih / lepas semua tema dalam satu bab
   const b = ktBukuData().find(x => x.src === book), bb = b && b.babs.find(x => x.bab === bab); if (!bb) return;
-  const all = bb.items.every(i => KT_BUKU.has(i.group));
-  KT_TEMA.clear();
-  bb.items.forEach(i => all ? KT_BUKU.delete(i.group) : KT_BUKU.add(i.group));
-  if (KT_BUKU.size) ktSyncJenis('Kotoba');
+  ktExclusive('buku');
+  ktToggleMany(KT_BUKU, bb.items.map(i => i.group));
   ktAfter();
 }
 function ktAfter() { renderKamusResults(true); ktRenderBar(); ktRenderTiles(); }
-function ktToggle(name) { ktPick('tema', '', name); ktAfter(); }
 function ktTile(el) { ktPick(el.dataset.m, el.dataset.s, el.dataset.k); ktAfter(); }
-function ktChipX(el) { ktPick(el.dataset.m, el.dataset.s, el.dataset.k); ktAfter(); }
-function ktClearMode() {
-  if (ktMode === 'tema') KT_TEMA.clear();
-  else if (ktMode === 'buku') KT_BUKU.clear();
-  else if (kamusFilter) { kamusFilter.state.kk.clear(); kamusFilter.state.vt.clear(); kamusFilter.state.src.clear(); kamusFilter.render(); }
+function ktChipX(el) {
+  const set = ktSetFor(el.dataset.m, el.dataset.s);
+  if (el.dataset.k === '__all') set.clear(); else if (set.has(el.dataset.k)) set.delete(el.dataset.k);
   ktAfter();
 }
-function ktClear() { KT_TEMA.clear(); KT_BUKU.clear(); if (kamusFilter) { kamusFilter.state.kk.clear(); kamusFilter.state.vt.clear(); kamusFilter.render(); } ktAfter(); }
+function ktClearMode() { KT_MODE_SETS[ktMode].forEach(id => KT_SETS[id].clear()); ktAfter(); }
+function ktClear() { Object.values(KT_SETS).forEach(s => s.clear()); ktAfter(); }
 function ktSetSort(k) { ktSort = k; ktRenderTiles(); }
 function ktSetBook(src) { ktBook = src; ktRenderTiles(); }
 
@@ -192,7 +205,7 @@ function ktSetBook(src) { ktBook = src; ktRenderTiles(); }
 function ktCss() {
   if (document.getElementById('kt-css')) return;
   const st = document.createElement('style'); st.id = 'kt-css';
-  st.textContent = '.kt-bar{margin:.2rem 0 .9rem;display:flex;flex-direction:column;gap:.55rem}.kt-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}' +
+  st.textContent = '.kt-bar{margin:.2rem 0 .9rem;display:flex;flex-direction:column;gap:.55rem}.kt-4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem}@media(min-width:560px){.kt-4{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
     '.kt-open{position:relative;display:flex;flex-direction:column;align-items:center;gap:.15rem;text-align:center;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:14px;padding:.65rem .3rem;cursor:pointer;font:inherit;min-width:0}' +
     '.kt-open:hover,.kt-open.has{border-color:var(--accent)}.kt-open-i{font-family:var(--font-display);font-size:1.5rem;line-height:1;color:var(--accent)}.kt-open b{font-size:.82rem}.kt-open small{font-family:var(--font-mono);font-size:.62rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}' +
     '.kt-badge{position:absolute;top:.3rem;right:.4rem;min-width:1.15rem;height:1.15rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.66rem;display:flex;align-items:center;justify-content:center;padding:0 .3rem}' +
@@ -208,7 +221,8 @@ function ktCss() {
     '.kt-seg{display:flex;gap:.35rem;align-items:center;font-size:.75rem;color:var(--text3);overflow-x:auto}.kt-seg:empty{display:none}.kt-seg button{flex:none;border:1px solid var(--border);background:transparent;color:var(--text);border-radius:999px;padding:.25rem .65rem;font:inherit;font-size:.75rem;cursor:pointer}' +
     '.kt-seg button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}' +
     '.kt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;overflow-y:auto;padding:.2rem 1rem 1rem;flex:1;align-content:start}' +
-    '.kt-sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;font-family:var(--font-mono);font-size:.7rem;color:var(--text3);margin-top:.5rem;letter-spacing:.04em}.kt-sec button{border:1px solid var(--border);background:transparent;color:var(--text2);font:inherit;font-size:.68rem;border-radius:999px;padding:.15rem .6rem;cursor:pointer}' +
+    '.kt-sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-family:var(--font-mono);font-size:.7rem;color:var(--text3);margin-top:.5rem;letter-spacing:.04em}.kt-sec button{flex:none;border:1px solid var(--border);background:transparent;color:var(--text2);font:inherit;font-size:.68rem;border-radius:999px;padding:.15rem .6rem;cursor:pointer}' +
+    '.kt-sec button.all{border-color:var(--accent);color:var(--accent)}' +
     '.kt-tile{display:flex;align-items:center;gap:.6rem;text-align:left;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:12px;padding:.6rem .7rem;cursor:pointer;min-width:0;font:inherit}' +
     '.kt-tile.on{border-color:var(--accent);color:var(--accent)}' +
     '.kt-ic{flex:none;width:1.9rem;height:1.9rem;border-radius:9px;background:var(--bg3);color:var(--text2);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:.95rem;font-weight:700;line-height:1}.kt-tile.on .kt-ic{background:var(--accent);color:#fff}.kt-tn{display:flex;flex-direction:column;min-width:0}' +
@@ -219,15 +233,18 @@ function ktCss() {
     '.kt-foot .kt-ok{flex:2;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}';
   document.head.appendChild(st);
 }
-function ktChips() {
+function ktChips() {   // chip pilihan aktif; kalau satu kelompok pilihan > 6, diringkas jadi satu chip
   const out = [];
-  KT_TEMA.forEach(n => out.push({ m: 'tema', s: '', k: n, l: n }));
-  KT_BUKU.forEach(g => out.push({ m: 'buku', s: '', k: g, l: g }));
-  if (kamusFilter) {
-    const st = kamusFilter.state, names = {};
-    ktKkData().forEach(sec => sec.items.forEach(i => { names[sec.id + ':' + i.key] = i.name; }));
-    ['kk', 'vt'].forEach(id => st[id].forEach(k => out.push({ m: 'kk', s: id, k, l: names[id + ':' + k] || k })));
-  }
+  const names = {};
+  ['kk', 'ks'].forEach(m => ktSections(m).forEach(sec => sec.items.forEach(i => { names[sec.id + ':' + i.key] = i.name; })));
+  const total = { tema: ktBuildList().length, buku: ktBukuData().reduce((a, b) => a + ktBookKeys(b).length, 0) };
+  [['tema', ''], ['buku', ''], ['kk', 'kk'], ['kk', 'vt'], ['kk', 'src'], ['ks', 'ks']].forEach(([m, s]) => {
+    const set = ktSetFor(m, s); if (!set.size) return;
+    if (set.size > 6) {
+      const noun = KT_NOUN[s || m];
+      out.push({ m, s, k: '__all', l: (total[m] && set.size === total[m] ? 'Semua ' + noun : set.size + ' ' + noun + ' dipilih') });
+    } else set.forEach(k => out.push({ m, s, k, l: names[(s || m) + ':' + k] || k }));
+  });
   return out;
 }
 function ktRenderBar() {
@@ -235,10 +252,9 @@ function ktRenderBar() {
   const f = document.getElementById('kamusFilters'); if (!f) return;
   let box = document.getElementById('kamusTema');
   if (!box) { box = document.createElement('div'); box.id = 'kamusTema'; f.insertAdjacentElement('afterend', box); }
-  const nb = ktBukuData().reduce((a, b) => a + b.babs.length, 0);
-  const btn = (m, ic, t, sub) => { const c = ktCount(m); return `<button type="button" class="kt-open${c ? ' has' : ''}" onclick="ktOpen('${m}')">${c ? `<span class="kt-badge">${c}</span>` : ''}<span class="kt-open-i">${ic}</span><b>${t}</b><small>${sub}</small></button>`; };
+  const btn = (m, ic, t) => { const c = ktCount(m); return `<button type="button" class="kt-open${c ? ' has' : ''}" onclick="ktOpen('${m}')">${c ? `<span class="kt-badge">${c}</span>` : ''}<span class="kt-open-i">${ic}</span><b>${t}</b><small>${ktSubFor(m)}</small></button>`; };
   const chips = ktChips();
-  box.innerHTML = `<div class="kt-bar"><div class="kt-3">${btn('tema', '題', 'Tema', ktBuildList().length + ' tema')}${btn('kk', '動', 'Kata kerja', 'kelompok · jenis')}${btn('buku', '本', 'Buku', nb + ' bab')}</div>
+  box.innerHTML = `<div class="kt-bar"><div class="kt-4">${btn('tema', '題', 'Tema')}${btn('kk', '動', 'Kata kerja')}${btn('ks', '形', 'Kata sifat')}${btn('buku', '本', 'Buku')}</div>
     ${chips.length ? `<div class="kt-sel">${chips.map(c => `<button type="button" class="kt-chip" data-m="${c.m}" data-s="${c.s}" data-k="${ktEsc(c.k)}" onclick="ktChipX(this)" title="${ktEsc(c.l)}">${ktEsc(c.l)} ✕</button>`).join('')}<button type="button" class="kt-clear" onclick="ktClear()">Hapus semua</button></div>` : ''}</div>`;
 }
 function ktOpen(mode) {
@@ -267,6 +283,9 @@ function ktClose() { const sh = document.getElementById('ktSheet'); if (sh) sh.c
 function ktTileHtml(mode, sec, key, icon, name, sub, on) {
   return `<button type="button" class="kt-tile${on ? ' on' : ''}" data-m="${mode}" data-s="${sec}" data-k="${ktEsc(key)}" onclick="ktTile(this)"><span class="kt-ic">${icon}</span><span class="kt-tn"><b>${ktEsc(name)}</b><small>${sub}${on ? ' · ✓' : ''}</small></span></button>`;
 }
+function ktSecHtml(label, mode, sec, onclick, allOn, onLabel, offLabel, extra) {   // baris judul bagian + tombol Pilih semua
+  return `<div class="kt-sec"><span>${ktEsc(label)}</span><button type="button" class="${allOn ? '' : 'all'}" data-m="${mode}" data-s="${sec}"${extra || ''} onclick="${onclick}">${allOn ? offLabel : onLabel}</button></div>`;
+}
 function ktRenderTiles() {
   const grid = document.getElementById('ktGrid'); if (!grid) return;
   const qEl = document.getElementById('ktQ'), q = qEl ? qEl.value.trim().toLowerCase() : '';
@@ -275,26 +294,33 @@ function ktRenderTiles() {
     let items = ktBuildList().filter(x => !q || x.name.toLowerCase().includes(q));
     if (ktSort === 'banyak') items = items.slice().sort((a, b) => b.n - a.n || a.i - b.i);
     else if (ktSort === 'az') items = items.slice().sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    html = items.map(x => ktTileHtml('tema', '', x.name, ktMono(x.name), x.name, x.n + ' kata', KT_TEMA.has(x.name))).join('');
+    if (items.length) html += ktSecHtml(items.length + ' tema', 'tema', '', 'ktAll(this)', items.every(x => KT_TEMA.has(x.name)), 'Pilih semua', 'Lepas semua');
+    html += items.map(x => ktTileHtml('tema', '', x.name, ktMono(x.name), x.name, x.n + ' kata', KT_TEMA.has(x.name))).join('');
     if (seg) seg.innerHTML = '<span>Urut:</span>' + [['asli', 'Asli'], ['banyak', 'Terbanyak'], ['az', 'A–Z']].map(([k, l]) => `<button type="button" aria-pressed="${ktSort === k}" onclick="ktSetSort('${k}')">${l}</button>`).join('');
-  } else if (ktMode === 'kk') {
-    ktKkData().forEach(sec => {
+  } else if (ktMode === 'kk' || ktMode === 'ks') {
+    const noun = ktMode === 'kk' ? 'kata kerja' : 'kata sifat';
+    ktSections(ktMode).forEach(sec => {
       const items = sec.items.filter(i => !q || i.name.toLowerCase().includes(q) || sec.title.toLowerCase().includes(q));
       if (!items.length) return;
-      html += `<div class="kt-sec"><span>${ktEsc(sec.title)}</span></div>` + items.map(i => ktTileHtml('kk', sec.id, i.key, sec.id === 'kk' ? (KT_ROMAN[i.key] || '?') : sec.id === 'vt' ? ({ jidoushi: '自', tadoushi: '他' }[i.key] || '–') : ktMono(i.name), i.name, i.n + ' kata kerja', kamusFilter.state[sec.id].has(i.key))).join('');
+      html += ktSecHtml(sec.title, ktMode, sec.id, 'ktAll(this)', items.every(i => KT_SETS[sec.id].has(i.key)), 'Pilih semua', 'Lepas semua') +
+        items.map(i => ktTileHtml(ktMode, sec.id, i.key, i.icon || ktMono(i.name), i.name, i.n + ' ' + noun, KT_SETS[sec.id].has(i.key))).join('');
     });
     if (seg) seg.innerHTML = '';
   } else {
     const books = ktBukuData();
     if (seg) seg.innerHTML = books.map(b => `<button type="button" aria-pressed="${b.src === ktBook}" onclick="ktSetBook(this.dataset.b)" data-b="${ktEsc(b.src)}">${ktEsc(b.src)} · ${b.n}</button>`).join('');
     const b = books.find(x => x.src === ktBook) || books[0];
-    if (b) b.babs.forEach(bab => {
-      const items = bab.items.filter(i => !q || i.name.toLowerCase().includes(q) || bab.bab.toLowerCase().includes(q));
-      if (!items.length) return;
-      const all = bab.items.every(i => KT_BUKU.has(i.group));
-      html += `<div class="kt-sec"><span>${ktEsc(bab.bab)} · ${bab.n} kata</span><button type="button" data-b="${ktEsc(b.src)}" data-bab="${ktEsc(bab.bab)}" onclick="ktPickBab(this.dataset.b,this.dataset.bab)">${all ? 'Lepas semua' : 'Pilih semua'}</button></div>` +
-        items.map(i => ktTileHtml('buku', '', i.group, (bab.bab.match(/\d+/) || ['•'])[0], i.name, i.n + ' kata', KT_BUKU.has(i.group))).join('');
-    });
+    if (b) {
+      const keys = ktBookKeys(b), allBook = keys.length > 0 && keys.every(k => KT_BUKU.has(k));
+      html += ktSecHtml('Seluruh ' + b.src + ' · ' + b.n + ' kata', 'buku', '', 'ktAll(this)', allBook, 'Pilih semua buku', 'Lepas semua buku');
+      b.babs.forEach(bab => {
+        const items = bab.items.filter(i => !q || i.name.toLowerCase().includes(q) || bab.bab.toLowerCase().includes(q));
+        if (!items.length) return;
+        const all = bab.items.every(i => KT_BUKU.has(i.group));
+        html += ktSecHtml(bab.bab + ' · ' + bab.n + ' kata', 'buku', '', 'ktPickBab(this.dataset.b,this.dataset.bab)', all, 'Pilih semua', 'Lepas semua', ` data-b="${ktEsc(b.src)}" data-bab="${ktEsc(bab.bab)}"`) +
+          items.map(i => ktTileHtml('buku', '', i.group, (bab.bab.match(/\d+/) || ['•'])[0], i.name, i.n + ' kata', KT_BUKU.has(i.group))).join('');
+      });
+    }
   }
   grid.innerHTML = html || '<div class="kt-empty">Tidak ketemu.</div>';
   const ok = document.getElementById('ktOk');

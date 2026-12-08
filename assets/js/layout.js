@@ -29,13 +29,6 @@ var PAGES = [
   "group": "materi"
  },
  {
-  "slug": "buku",
-  "label": "教科書",
-  "title": "Buku",
-  "desc": "Kotoba per bab dari buku modul dan Irodori.",
-  "group": "materi"
- },
- {
   "slug": "kensetsu",
   "label": "建設",
   "title": "Kensetsu",
@@ -127,6 +120,6 @@ function toggleMenu() {
 
 function closeMenu() {
   document.getElementById('drawer').classList.remove('open');
-  document.getElementById('drawerOverlay').classList.remove('open');
+  document.getElementById('overlay'.replace('overlay','drawerOverlay')).classList.remove('open');
   document.getElementById('burgerBtn').classList.remove('open');
 }
