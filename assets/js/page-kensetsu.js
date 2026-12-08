@@ -166,7 +166,7 @@ const ksIdLb = id => /^[TL]\d+$/.test(id) ? '·' : id.replace(/^[TL](?=\d)/, '')
 function ksList() {
   const el = document.getElementById('ksList');
   const nav = KS_FIELDS.length > 1 ? '<nav class="ks-fnav" aria-label="Bidang">' + KS_FIELDS.map(fd => `<button class="ks-fchip" onclick="ksJumpField(${fd.i})">${ksEsc(fd.label)}<small>${fd.chapters.length} bab</small></button>`).join('') + '</nav>' : '';
-  el.innerHTML = '<div class="ks-toc">' + nav + KENSETSU.chapters.map(ch => ksGrpHead(ch) + `
+  el.innerHTML = '<div class="ks-toc"><div id="ksResume">' + ksResumeHtml() + '</div>' + nav + KENSETSU.chapters.map(ch => ksGrpHead(ch) + `
     <section class="ks-ch">
       <div class="ks-ch-head">
         <div class="ks-ch-no">${ksChNo(ch.n)}${KS_FIELDS.length > 1 ? `<span class="ks-ftag">${ksEsc(ch.field.label)}</span>` : ''}</div>
@@ -191,10 +191,11 @@ function ksApplyPrefs() {
   const furi = ksPref('furi', '1') !== '0', mode = ksMode(), fs = parseInt(ksPref('fs', '0')) || 0;
   ['ksRead', 'ksHome'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('nofuri', !furi); });
   const body = document.getElementById('ksBody');
-  if (body) { body.classList.toggle('show-all', mode === 'dua'); body.classList.toggle('id-top', ksPref('order', '1') !== '0'); body.classList.toggle('mode-id', mode === 'id'); }
+  if (body) { body.classList.toggle('show-all', mode === 'dua'); body.classList.toggle('id-top', ksPref('idtop', '0') === '1'); body.classList.toggle('mode-id', mode === 'id'); }
   document.querySelectorAll('#ksSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
   const rd = document.getElementById('ksRead'); if (rd) rd.style.setProperty('--ks-fs', (1 + fs * 0.1).toFixed(2));
-  const so = document.getElementById('ksSwOrder'); if (so) so.setAttribute('aria-pressed', ksPref('order', '1') !== '0');
+  const so = document.getElementById('ksSwOrder'), idTop = ksPref('idtop', '0') === '1'; if (so) so.setAttribute('aria-pressed', idTop);
+  const ov = document.getElementById('ksOrderVal'); if (ov) ov.textContent = idTop ? 'di atas' : 'di bawah';
   const sf = document.getElementById('ksSwFuri'), fv = document.getElementById('ksFsVal');
   if (sf) sf.setAttribute('aria-pressed', furi);
   if (fv) fv.textContent = Math.round((1 + fs * 0.1) * 100) + '%';
@@ -202,7 +203,7 @@ function ksApplyPrefs() {
 // mode bahasa: jp = Jepang saja · dua = Jepang + terjemahan di bawahnya · id = teks Jepang diganti terjemahan Indonesia
 function ksMode() { const m = ksPref('mode', ksPref('alltr', '0') === '1' ? 'dua' : 'jp'); return ['jp', 'dua', 'id'].includes(m) ? m : 'jp'; }
 function ksSetMode(m) { ksSetPref('mode', m); ksApplyPrefs(); }
-function ksTogglePref(k) { ksSetPref(k, ksPref(k, k === 'furi' || k === 'order' ? '1' : '0') === '1' ? '0' : '1'); ksApplyPrefs(); }
+function ksTogglePref(k) { ksSetPref(k, ksPref(k, k === 'furi' ? '1' : '0') === '1' ? '0' : '1'); ksApplyPrefs(); }
 function ksStepFont(d) { ksSetPref('fs', Math.max(-2, Math.min(5, (parseInt(ksPref('fs', '0')) || 0) + d))); ksApplyPrefs(); }
 function ksToggleTools(e) {
   if (e) e.stopPropagation();
@@ -238,6 +239,7 @@ function ksReadPage(n) {
   const pg = KS_PAGE[n], el = document.getElementById('ksRead');
   if (!pg) { location.hash = ''; return; }
   KS_CUR = n;
+  if (!KS_KEEP) ksSaveLast(n, KS_RESUME !== null ? KS_RESUME : 0);
   const prev = KS_PAGES[pg.i - 1], next = KS_PAGES[pg.i + 1];
   if (pg.div) { ksReadDivider(pg, prev, next, el); return; }
   const sumCached = ksLoad(KS_SUM_KEY)[ksSumKey('pg' + n, ksPageText(pg))];
@@ -260,7 +262,7 @@ function ksReadPage(n) {
       <div class="ks-pop" id="ksPop" hidden>
         <div class="ks-pop-row"><span>Furigana</span><button class="ks-sw" id="ksSwFuri" aria-pressed="true" onclick="ksTogglePref('furi')"></button></div>
         <div class="ks-pop-row ks-pop-col"><span>Bahasa bacaan</span><div class="ks-seg" id="ksSeg"><button data-m="jp" onclick="ksSetMode('jp')">日本語</button><button data-m="dua" onclick="ksSetMode('dua')">Dua-duanya</button><button data-m="id" onclick="ksSetMode('id')">Indonesia</button></div></div>
-        <div class="ks-pop-row"><span>Indonesia di atas <small>(mode Dua-duanya)</small></span><button class="ks-sw" id="ksSwOrder" aria-pressed="true" onclick="ksTogglePref('order')"></button></div>
+        <div class="ks-pop-row"><span>Terjemahan Indonesia: <b id="ksOrderVal">di bawah</b> <small>(mode Dua-duanya)</small></span><button class="ks-sw" id="ksSwOrder" aria-pressed="false" onclick="ksTogglePref('idtop')"></button></div>
         <div class="ks-pop-row"><span>Ukuran huruf</span><span class="ks-step"><button onclick="ksStepFont(-1)" aria-label="Kecilkan">A−</button><b id="ksFsVal">100%</b><button onclick="ksStepFont(1)" aria-label="Besarkan">A+</button></span></div>
       </div>
     </div>
@@ -291,7 +293,13 @@ function ksReadPage(n) {
     KS_JUMP = null;
     if (t) { t.scrollIntoView({ block: 'center' }); t.classList.add('flash'); setTimeout(() => t.classList.remove('flash'), 1800); return; }
   }
-  window.scrollTo(0, 0);
+  if (KS_RESUME !== null) {   // dari kartu "Lanjutkan membaca": kembali ke posisi terakhir
+    const r = KS_RESUME; KS_RESUME = null;
+    const go = () => window.scrollTo(0, Math.max(0, r * (document.documentElement.scrollHeight - window.innerHeight)));
+    go(); requestAnimationFrame(() => { go(); setTimeout(go, 250); });
+    return;
+  }
+  if (!KS_KEEP) window.scrollTo(0, 0);
 }
 function ksReadDivider(pg, prev, next, el) {
   const nm = p => ksEsc(ksPgName(p)) + (p.div ? '' : ' · ' + ksEsc(ksPageLabel(p)));
@@ -327,7 +335,7 @@ function ksRoute() {
   if (!m && show) history.replaceState(null, '', '#p' + n);   // tautan lama #1.5.1 → #p4
   document.getElementById('ksHome').hidden = show;
   document.getElementById('ksRead').hidden = !show;
-  if (show) ksReadPage(n); else { KS_CUR = 0; ksSearch(); }
+  if (show) ksReadPage(n); else { KS_CUR = 0; ksResumeRefresh(); ksSearch(); }
 }
 function ksOpen(id, paraIdx) {
   const has = paraIdx !== undefined && paraIdx !== null;
@@ -478,7 +486,18 @@ function ksForgetWord() {
   delete ksLocal()[word]; ksSave(KS_WORDS_KEY, ksLocal()); delete ksCache()[word];
   ksCloseSheet(); ksRefreshTokens();
 }
-function ksRefreshTokens() { if (!KS_CUR || document.getElementById('ksRead').hidden) return; const y = window.scrollY; const open = [...document.querySelectorAll('.ks-b.open')].map(e => e.id); ksReadPage(KS_CUR); window.scrollTo(0, y); open.forEach(i => { const e = document.getElementById(i); if (e) e.classList.add('open'); }); }
+let KS_KEEP = false;   // true = render ulang halaman TANPA lompat ke atas (dipakai setelah Tanya AI)
+function ksRefreshTokens() {
+  if (!KS_CUR || document.getElementById('ksRead').hidden) return;
+  const rd = document.getElementById('ksRead'), y = window.scrollY, h = rd.offsetHeight;
+  const open = [...document.querySelectorAll('.ks-b.open')].map(e => e.id);
+  rd.style.minHeight = h + 'px';   // tahan tinggi supaya halaman tidak menciut lalu loncat
+  KS_KEEP = true;
+  try { ksReadPage(KS_CUR); } finally { KS_KEEP = false; }
+  open.forEach(i => { const e = document.getElementById(i); if (e) e.classList.add('open'); });
+  window.scrollTo(0, y);
+  requestAnimationFrame(() => { window.scrollTo(0, y); rd.style.minHeight = ''; });
+}
 
 // ─── rangkuman AI ───
 function ksBlocksText(blocks) {
@@ -579,4 +598,45 @@ window.addEventListener('hashchange', ksRoute);
 function initKensetsu() {
   document.body.classList.add('ks-on');   // matikan efek berat (noise fixed + blur header) di halaman ini
   ksBuildLex(); ksList(); ksInitFilter(); ksRoute(); ksApplyPrefs();
+  let st; window.addEventListener('scroll', () => { if (!KS_CUR || document.getElementById('ksRead').hidden) return; clearTimeout(st); st = setTimeout(ksSaveScroll, 350); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ksSaveScroll(); });
+  window.addEventListener('pagehide', ksSaveScroll);
 }
+
+// ─── lanjutkan membaca ───
+// Halaman terakhir + posisi scroll disimpan di nihongo_ks_last (ikut tersinkron ke akun). Posisi disimpan sebagai
+// pecahan 0..1 dari panjang halaman, jadi tetap pas walau ukuran huruf atau layar berbeda.
+const KS_LAST_KEY = 'nihongo_ks_last';
+let KS_RESUME = null;
+function ksSaveLast(n, r) { try { localStorage.setItem(KS_LAST_KEY, JSON.stringify({ n, r: Math.round(r * 1000) / 1000, ts: Date.now() })); } catch (e) {} }
+function ksSaveScroll() {
+  if (!KS_CUR || !KS_PAGE[KS_CUR] || document.getElementById('ksRead').hidden) return;
+  const room = document.documentElement.scrollHeight - window.innerHeight;
+  ksSaveLast(KS_CUR, room > 0 ? Math.min(1, Math.max(0, window.scrollY / room)) : 0);
+}
+function ksLastGet() { try { const o = JSON.parse(localStorage.getItem(KS_LAST_KEY) || 'null'); return o && KS_PAGE[o.n] ? o : null; } catch (e) { return null; } }
+function ksAgo(ts) {
+  const m = Math.floor((Date.now() - (ts || 0)) / 60000);
+  if (!ts || m < 0) return '';
+  if (m < 1) return 'baru saja';
+  if (m < 60) return m + ' menit lalu';
+  if (m < 1440) return Math.floor(m / 60) + ' jam lalu';
+  return Math.floor(m / 1440) + ' hari lalu';
+}
+function ksResumeHtml() {
+  const o = ksLastGet(); if (!o) return '';
+  const pg = KS_PAGE[o.n], ago = ksAgo(o.ts), pct = Math.round((pg.i + 1) / KS_PAGES.length * 100);
+  const where = pg.div ? ksEsc(pg.sub || pg.label) : ksEsc(ksPageLabel(pg));
+  return `<button type="button" class="ks-resume" onclick="ksResume()"><span class="ks-resume-i"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg></span><span class="ks-resume-t"><small>LANJUTKAN MEMBACA${ago ? ' · ' + ago : ''}</small><b>${ksEsc(ksPgName(pg))}${pg.div ? '' : ' / ' + KS_LAST}</b><span>${where}</span></span><span class="ks-resume-p">${pct}%</span></button>`;
+}
+function ksResumeRefresh() { const el = document.getElementById('ksResume'); if (el) el.innerHTML = ksResumeHtml(); }
+function ksResume() { const o = ksLastGet(); if (!o) return; KS_RESUME = o.r || 0; location.hash = '#p' + o.n; }
+(function () {
+  if (document.getElementById('ks-resume-css')) return;
+  const st = document.createElement('style'); st.id = 'ks-resume-css';
+  st.textContent = '#ksResume:empty{display:none}.ks-resume{display:flex;align-items:center;gap:.85rem;width:100%;text-align:left;margin:.2rem 0 1rem;padding:.85rem 1rem;background:var(--bg2);color:var(--text);border:1.5px solid var(--accent);border-radius:14px;cursor:pointer;font:inherit;box-shadow:var(--shadow)}' +
+    '.ks-resume-i{flex:none;width:2.4rem;height:2.4rem;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:.9rem}' +
+    '.ks-resume-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:.1rem}.ks-resume-t small{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.06em;color:var(--accent)}.ks-resume-t b{font-size:1rem}' +
+    '.ks-resume-t span{font-size:.8rem;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ks-resume-p{flex:none;font-family:var(--font-mono);font-size:.74rem;color:var(--text3)}';
+  document.head.appendChild(st);
+})();
