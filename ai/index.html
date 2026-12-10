@@ -3,10 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-<title>Latihan AI · 日本語復習</title>
+<title>AI · 日本語復習</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/style.css?v=202612080329">
+<link rel="stylesheet" href="../assets/css/style.css?v=202612101200">
+<link rel="stylesheet" href="../assets/css/ai-app.css?v=202612101200">
 <script>
   // Terapkan tema tersimpan sebelum render, biar tidak ada "flash" warna salah
   (function(){
@@ -17,140 +18,20 @@
 </script>
 </head>
 <body>
-<script src="../assets/config.js?v=202612080329"></script>
-<script src="../assets/js/nr-boot.js?v=202612080329"></script>
-<script src="../assets/js/layout.js?v=202612080329"></script>
+<script src="../assets/config.js?v=202612101200"></script>
+<script src="../assets/js/nr-boot.js?v=202612101200"></script>
+<script src="../assets/js/layout.js?v=202612101200"></script>
 <main>
 
-<div id="pageLatihanai" class="page active">
-  <div class="ai-shell">
-    <div class="sec-title">AI</div>
-    <div class="sec-sub">Fitur-fitur belajar yang dibantu AI. Provider, model, dan API key diatur sekali di sini, berlaku untuk semua tab.</div>
+<div id="pageAI" class="page active">
+  <div id="aic" class="aic"><div class="aic-boot">Memuat…</div></div>
 
-    <div id="aiSettingsMount" data-vision="1"></div>
-
-    <div id="aiTabBar">
-      <button class="cat-btn active" onclick="aiSwitchTab('latihan',this)">Latihan Soal</button>
-      <button class="cat-btn" onclick="aiSwitchTab('chat',this)">Chatbot</button>
-      <button class="cat-btn" onclick="aiSwitchTab('menulis',this)">Menulis</button>
-    </div>
-
-  <div id="aiPanelLatihan">
-    <div class="qsetup" id="aiSetup">
-      <div class="qlabel">Mode Latihan</div>
-      <div class="trow" id="aiModeRow">
-        <button class="tbtn sel" data-m="vocab" onclick="setAIMode(this)">Latihan Kata (isian)</button>
-        <button class="tbtn" data-m="bunpou" onclick="setAIMode(this)">Latihan Kalimat (Bunpou)</button>
-      </div>
-
-      <div class="qlabel">Pilih Materi</div>
-      <div class="smrow">
-        <button class="smbtn" onclick="aiSelAll(true)">Pilih Semua</button>
-        <button class="smbtn" onclick="aiSelAll(false)">Hapus Semua</button>
-      </div>
-      <div class="qog" id="aiQog"></div>
-      <div class="qwarn" id="aiWarn">Pilih minimal satu kategori.</div>
-
-      <div class="qlabel" id="aiTypeLabel">Tipe Soal <small>(bisa pilih lebih dari satu)</small></div>
-      <div class="trow" id="aiTypeRow">
-        <button class="tbtn sel" data-t="jp-to-id" onclick="toggleAIType(this)">Jepang → Indo (ketik arti)</button>
-        <button class="tbtn sel" data-t="id-to-jp" onclick="toggleAIType(this)">Indo → Jepang (ketik hiragana/katakana/kanji)</button>
-      </div>
-
-      <div class="qlabel">Jumlah Soal</div>
-      <div class="trow" id="aiCntRow">
-        <button class="tbtn sel" data-c="5" onclick="setAICount(this)">5</button>
-        <button class="tbtn" data-c="10" onclick="setAICount(this)">10</button>
-        <button class="tbtn" data-c="15" onclick="setAICount(this)">15</button>
-        <button class="tbtn" data-c="20" onclick="setAICount(this)">20</button>
-        <button class="tbtn" data-c="999" onclick="setAICount(this)">Semua</button>
-        <input type="number" id="aiCntCustom" class="input-ai" min="1" max="500" placeholder="Custom..." style="width:110px;flex:0 0 auto" oninput="setAICountCustom(this)">
-      </div>
-      <button class="start-btn" id="aiStartBtn" onclick="startAILatihan()" disabled>Buat Soal</button>
-    </div>
-
-    <div id="aiLoading" style="display:none;text-align:center;padding:3rem 1rem">
-      <div class="qlabel" style="margin-bottom:.8rem">Sedang membuat soal...</div>
-      <div class="qpb"><div class="qpf" id="aiLoadPf" style="width:100%;animation:aiPulse 1.2s ease-in-out infinite"></div></div>
-    </div>
-
-    <div id="aiActive" style="display:none;max-width:640px;margin:0 auto">
-      <div class="qpb"><div class="qpf" id="aiPf"></div></div>
-      <div class="qmeta"><span id="aiCtr">1 / 5</span><span id="aiSc">✓ 0  ✗ 0</span></div>
-      <div class="qcard">
-        <div class="qtag" id="aiTag"></div>
-        <div class="qprompt" id="aiPrompt"></div>
-        <div class="qsub" id="aiSub"></div>
-        <div class="qsub" id="aiExample" style="display:none;margin-top:.6rem;font-style:italic"></div>
-      </div>
-      <input type="text" id="aiAnswerInput" class="input-ai" placeholder="Ketik jawabanmu di sini..." autocomplete="off" onkeydown="if(event.key==='Enter')submitAIAnswer()">
-      <button class="start-btn" id="aiSubmitBtn" onclick="submitAIAnswer()" style="margin-top:.7rem">Kirim Jawaban</button>
-      <div class="qfb" id="aiFb"></div>
-      <button class="nxtbtn" id="aiNxtBtn" onclick="nextAIQuestion()">Lanjut →</button>
-    </div>
-
-    <div id="aiResult" style="display:none;max-width:480px;margin:0 auto;text-align:center">
-      <div class="sec-title" style="text-align:center">Selesai！</div>
-      <div class="rscore" id="aiRScore"></div>
-      <div class="rsub" id="aiRSub"></div>
-      <div class="rgrid">
-        <div class="rstat"><div class="rv g" id="aiRC"></div><div class="rl">Benar</div></div>
-        <div class="rstat"><div class="rv r" id="aiRW"></div><div class="rl">Salah</div></div>
-      </div>
-      <button class="rbtn" onclick="backAISetup()">Pengaturan</button>
-    </div>
-
-    <div id="aiErrorBox" class="qwarn" style="display:none;text-align:center;padding:1rem;max-width:640px;margin:1rem auto"></div>
-  </div>
-  <!-- /aiPanelLatihan -->
-
-
-  <!-- CHATBOT -->
-  <div id="aiPanelChat" style="display:none">
-    <div id="chatIntro">
-      <div class="sec-sub">Ngobrol bahasa Jepang sama AI, dibatasi cuma pakai kotoba &amp; bunpou yang kamu pilih, jadi gak kelewat level.</div>
-    </div>
-
-    <section id="chatSetup">
-      <div class="qlabel">Pilih Materi yang Boleh Dipakai AI</div>
-      <div class="smrow">
-        <button class="smbtn" onclick="chatSelAll(true)">Pilih Semua</button>
-        <button class="smbtn" onclick="chatSelAll(false)">Hapus Semua</button>
-      </div>
-      <div id="chatQogSearchBar"></div>
-      <div class="qog" id="chatQog"></div>
-      <div class="qwarn" id="chatWarn">Pilih minimal satu kategori materi.</div>
-
-      <div class="qlabel">Topik / Skenario <small>(opsional — kosongkan biar AI bebas mulai)</small></div>
-      <input type="text" id="chatTopicInput" class="input-ai" placeholder="contoh: di restoran, beli tiket kereta, nanya alamat, dst..." autocomplete="off">
-
-      <button class="start-btn" id="chatStartBtn" onclick="startChat()" disabled style="margin-top:1rem">Mulai Chat</button>
-    </section>
-
-    <section id="chatRoom" class="chat-room" hidden>
-      <div class="chat-top">
-        <button class="chat-ib" onclick="leaveChat()" aria-label="Kembali ke pilihan materi" title="Kembali ke materi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-        <div class="chat-av-lg" aria-hidden="true">会</div>
-        <div class="chat-title"><b>Kaiwa</b><small id="chatMeta"></small></div>
-        <button class="chat-ib" id="chatTrBtn" onclick="chatToggleTr()" aria-pressed="false" title="Sembunyikan terjemahan">訳</button>
-        <button class="chat-ib" onclick="newChat()" aria-label="Chat baru" title="Chat baru"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
-      </div>
-      <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-      <div class="chat-error" id="chatErrorBox" hidden>
-        <div id="chatErrorText"></div>
-        <button class="smbtn" onclick="retryChat()">Coba lagi</button>
-      </div>
-      <div class="chat-composer">
-        <textarea id="chatInput" rows="1" enterkeyhint="send" placeholder="Ketik balasanmu..." autocomplete="off" onkeydown="chatKey(event)" oninput="chatAutoGrow(this)"></textarea>
-        <button class="chat-send" id="chatSendBtn" onclick="sendChatMsg()" aria-label="Kirim" disabled><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg></button>
-      </div>
-    </section>
-  </div>
-  <!-- /aiPanelChat -->
-
-
-  <!-- MENULIS -->
-  <div id="aiPanelMenulis" style="display:none">
+  <!-- alat tambahan: dibuka dari menu mode di chat -->
+  <div id="aicTool" class="aic-tool" hidden>
+    <div class="aic-tbar"><button type="button" class="aic-ib" onclick="aiCloseTool()" aria-label="Kembali ke chat">←</button><b id="aicToolTitle"></b></div>
+    <div class="aic-tbody">
+      <div id="aiTabBar" hidden></div>
+      <div id="aiPanelMenulis" style="display:none">
     <div class="sec-sub">Karakter panduan muncul transparan di kanvas — timpa langsung di atasnya untuk latihan menulis tangan. Hasil coretanmu dicek otomatis oleh AI.</div>
 
     <div class="qsetup" id="wSetup">
@@ -164,7 +45,7 @@
         <button class="tbtn" data-o="urut" onclick="setWOrder(this)">Berurutan</button>
       </div>
 
-      <div class="qwarn" id="wAINote" style="display:block;color:var(--text3);font-style:italic">Coretanmu di kanvas dicek otomatis oleh AI — pakai Pengaturan AI di atas (API key + model vision). Fitur ini WAJIB model yang mendukung input gambar (vision) — model teks biasa (mis. default Groq) akan gagal.</div>
+      <div class="qwarn" id="wAINote" style="display:block;color:var(--text3);font-style:italic">Coretanmu di kanvas dicek otomatis oleh AI — pakai ⚙ Pengaturan AI di halaman chat (API key + model vision). Fitur ini WAJIB model yang mendukung input gambar (vision) — model teks biasa (mis. default Groq) akan gagal.</div>
 
       <div class="qlabel">Jumlah Soal</div>
       <div class="trow" id="wCntRow">
@@ -223,11 +104,11 @@
   </div>
 
   <!-- /aiPanelMenulis -->
-
-  </div><!-- /ai-shell -->
+    </div>
   </div>
+</div>
 
 </main>
-<script>NR.run([{"src": "../assets/data.js?v=202612080329"}, {"src": "../assets/js/core.js?v=202612080329"}, {"src": "../assets/js/notes.js?v=202612080329"}, {"src": "../assets/js/cats.js?v=202612080329"}, {"src": "../assets/js/catpicker.js?v=202612080329"}, {"src": "../assets/js/items.js?v=202612080329"}, {"src": "../assets/js/filters.js?v=202612080329"}, {"src": "../assets/js/ai-settings.js?v=202612080329"}, {"src": "../assets/js/ai-latihan.js?v=202612080329"}, {"src": "../assets/js/ai-chat.js?v=202612080329"}, {"src": "../assets/js/ai-hub.js?v=202612080329"}, {"src": "../assets/js/ai-menulis.js?v=202612080329"}, {"src": "../assets/kensetsu-data.js?v=202612080329"}, {"src": "../assets/js/ai-kensetsu.js?v=202612080329"}, {"code": "initAISettings();\ninitAIKensetsu();\ninitAISetup();\ninitChatPage();\ninitWSetup();\nwInitCanvasEvents();\n\n// Tab AI: dibuka lewat #chat / #menulis / #kensetsu (atau tab terakhir yang dipakai)\n(function () {\n  var TABS = ['latihan', 'chat', 'menulis', 'kensetsu'];\n  function openTab(t) {\n    var btn = document.querySelector('#aiTabBar .cat-btn[onclick*=\"\\'' + t + '\\'\"]');\n    if (btn) aiSwitchTab(t, btn);\n  }\n  var h = (location.hash || '').slice(1), saved = null;\n  try { saved = localStorage.getItem(AI_TAB_KEY); } catch (e) {}\n  var start = TABS.indexOf(h) >= 0 ? h : saved;\n  if (start && start !== 'latihan' && TABS.indexOf(start) >= 0) openTab(start);\n  window.addEventListener('hashchange', function () {\n    var t = (location.hash || '').slice(1) || 'latihan';\n    if (TABS.indexOf(t) >= 0) openTab(t);\n  });\n})();"}]);</script>
+<script>NR.run([{"src": "../assets/data.js?v=202612101200"}, {"src": "../assets/js/core.js?v=202612101200"}, {"src": "../assets/js/notes.js?v=202612101200"}, {"src": "../assets/js/cats.js?v=202612101200"}, {"src": "../assets/js/catpicker.js?v=202612101200"}, {"src": "../assets/js/items.js?v=202612101200"}, {"src": "../assets/js/filters.js?v=202612101200"}, {"src": "../assets/js/ai-settings.js?v=202612101200"}, {"src": "../assets/js/ai-hub.js?v=202612101200"}, {"src": "../assets/js/ai-menulis.js?v=202612101200"}, {"src": "../assets/kensetsu-data.js?v=202612101200"}, {"src": "../assets/js/ai-kensetsu.js?v=202612101200"}, {"src": "../assets/js/ai-app.js?v=202612101200"}, {"code": "initAIKensetsu();\ninitWSetup();\nwInitCanvasEvents();\naiApp.init();\n// alat dibuka lewat #menulis / #kensetsu (mis. tombol \"Tanya AI\" di halaman Kensetsu)\n(function () {\n  function fromHash() { var h = (location.hash || '').slice(1); if (h === 'menulis' || h === 'kensetsu') aiOpenTool(h); else if (!h) aiCloseTool(); }\n  fromHash(); window.addEventListener('hashchange', fromHash);\n})();"}]);</script>
 </body>
 </html>
