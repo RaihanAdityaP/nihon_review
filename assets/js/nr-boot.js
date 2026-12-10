@@ -68,17 +68,41 @@
       return fetchAll().then(function (all) {
         if (!Object.keys(all.data).length && !all.kensetsu.length) return;
         kvSet('content', all).catch(function () {});
-        if (NR.remote) toast('Data baru tersedia', 'Muat ulang', function () { location.reload(); });
+        if (NR.remote) toast('Ada pembaruan materi\nMuat ulang untuk memakai kata dan isi terbaru.', 'Muat ulang', function () { location.reload(); });
       });
     }).catch(function () {});
   };
 
+  // pop-up kecil di bawah layar. msg boleh "Judul\nKeterangan". Dengan tombol: [btn] + [Nanti]; tanpa tombol: hanya ✕.
   function toast(msg, btn, fn) {
-    var d = document.createElement('div');
-    d.style.cssText = 'position:fixed;left:50%;bottom:1rem;transform:translateX(-50%);z-index:9999;background:var(--bg2,#222);color:var(--text,#eee);border:1px solid var(--border,#444);border-radius:999px;padding:.55rem .9rem;font:500 .85rem var(--font-body,sans-serif);display:flex;gap:.7rem;align-items:center;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)';
-    d.innerHTML = '<span></span>'; d.firstChild.textContent = msg;
-    if (btn) { var b = document.createElement('button'); b.textContent = btn; b.style.cssText = 'border:none;border-radius:999px;background:var(--accent,#c33);color:#fff;padding:.3rem .7rem;cursor:pointer'; b.onclick = fn; d.appendChild(b); }
-    var x = document.createElement('button'); x.textContent = '✕'; x.style.cssText = 'border:none;background:none;color:inherit;cursor:pointer'; x.onclick = function () { d.remove(); }; d.appendChild(x);
+    if (!document.getElementById('nr-toast-css')) {
+      var st = document.createElement('style'); st.id = 'nr-toast-css';
+      st.textContent = '.nr-toast{position:fixed;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9999;width:min(calc(100% - 1.5rem),24rem);box-sizing:border-box;display:flex;gap:.8rem;align-items:flex-start;padding:.9rem 1rem;background:var(--bg2,#252220);color:var(--text,#eee);border:1px solid var(--border,#444);border-left:4px solid var(--accent,#c33);border-radius:16px;box-shadow:0 18px 40px -14px rgba(0,0,0,.55);font-family:var(--font-body,sans-serif);animation:nrToastIn .28s cubic-bezier(.2,.8,.2,1)}' +
+        '.nr-toast.out{opacity:0;transform:translate(-50%,10px);transition:opacity .2s,transform .2s}' +
+        '.nr-toast-i{flex:none;width:2.2rem;height:2.2rem;border-radius:50%;background:var(--accent,#c33);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;line-height:1}' +
+        '.nr-toast-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:.15rem}.nr-toast-b b{font-size:.92rem;font-weight:700}.nr-toast-b small{font-size:.8rem;line-height:1.5;color:var(--text2,#bbb)}' +
+        '.nr-toast-a{display:flex;gap:.5rem;margin-top:.55rem}.nr-toast button{font:inherit;cursor:pointer}' +
+        '.nr-toast-go{border:none;border-radius:999px;background:var(--accent,#c33);color:#fff;padding:.45rem 1rem;font-size:.82rem;font-weight:600}' +
+        '.nr-toast-no{border:1px solid var(--border,#444);border-radius:999px;background:none;color:var(--text2,#bbb);padding:.45rem .9rem;font-size:.82rem}' +
+        '.nr-toast-x{border:none;background:none;color:var(--text3,#888);font-size:1rem;padding:0 .2rem}' +
+        '@keyframes nrToastIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}';
+      document.head.appendChild(st);
+    }
+    var old = document.querySelector('.nr-toast'); if (old) old.remove();
+    var parts = String(msg).split('\n');
+    var d = document.createElement('div'); d.className = 'nr-toast'; d.setAttribute('role', 'status');
+    d.innerHTML = '<span class="nr-toast-i" aria-hidden="true">\u21bb</span><div class="nr-toast-b"><b></b><small></small><div class="nr-toast-a"></div></div>';
+    d.querySelector('b').textContent = parts[0];
+    var sm = d.querySelector('small'); if (parts[1]) sm.textContent = parts[1]; else sm.remove();
+    function close() { d.classList.add('out'); setTimeout(function () { d.remove(); }, 200); }
+    var act = d.querySelector('.nr-toast-a');
+    if (btn) {
+      var go = document.createElement('button'); go.className = 'nr-toast-go'; go.textContent = btn; go.onclick = fn; act.appendChild(go);
+      var no = document.createElement('button'); no.className = 'nr-toast-no'; no.textContent = 'Nanti'; no.onclick = close; act.appendChild(no);
+    } else {
+      act.remove();
+      var x = document.createElement('button'); x.className = 'nr-toast-x'; x.textContent = '\u2715'; x.setAttribute('aria-label', 'Tutup'); x.onclick = close; d.appendChild(x);
+    }
     document.body.appendChild(d);
   }
   NR.toast = toast;
