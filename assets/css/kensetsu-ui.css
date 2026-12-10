@@ -29,3 +29,9 @@
 #pageKensetsu .ks-row-n{color:var(--accent);opacity:.85}
 #pageKensetsu .ks-row-dots{transform:none;border-bottom:1.5px dotted var(--border2,var(--text3));opacity:1}
 #pageKensetsu .ks-row-p{min-width:0;padding:.1rem .55rem;border-radius:999px;background:var(--bg3);font-size:.72rem}
+/* cegah halaman melebar ke samping di layar sempit */
+#pageKensetsu{overflow-x:clip}
+#pageKensetsu .ks-row{min-width:0}
+#pageKensetsu .ks-row-t{flex:0 1 auto;min-width:0;max-width:calc(100% - 7.5rem)}
+#pageKensetsu .ks-row-dots{min-width:.5rem}
+#pageKensetsu .ks-ch-head,#pageKensetsu .ks-ch-t,#pageKensetsu .ks-resume{min-width:0;max-width:100%;box-sizing:border-box}
