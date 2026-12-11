@@ -1,5 +1,5 @@
 // ai-app.js — halaman AI bergaya chatbot: banyak percakapan tersimpan (riwayat), mode dipilih lewat menu.
-// Mode: Tanya Sensei (bebas) · Ngobrol/Kaiwa · Latihan Kata · Latihan Kalimat (bunpou). Alat tambahan: Menulis & Tanya Kensetsu (ai-hub.js).
+// Mode: Tanya Sensei (bebas) · Ngobrol/Kaiwa · Latihan Kata · Latihan Kalimat (bunpou) · Tanya Kensetsu (jawab dari kutipan buku). Alat tambahan: Latihan Menulis (ai-hub.js).
 // Riwayat disimpan di localStorage (perangkat ini saja). Pemanggilan AI lewat callAI() di ai-settings.js.
 (function () {
   'use strict';
@@ -9,12 +9,13 @@
     bebas:  { ic: '先', name: 'Tanya Sensei',     desc: 'Tanya apa saja soal bahasa Jepang', mat: 0 },
     kaiwa:  { ic: '会', name: 'Ngobrol (Kaiwa)',  desc: 'Latihan percakapan dengan materi pilihanmu', mat: 1 },
     kata:   { ic: '語', name: 'Latihan Kata',     desc: 'Dikuis satu per satu dari kotoba pilihanmu', mat: 2 },
-    bunpou: { ic: '文', name: 'Latihan Kalimat',  desc: 'Bikin kalimat dengan pola bunpou pilihanmu', mat: 2 }
+    bunpou: { ic: '文', name: 'Latihan Kalimat',  desc: 'Bikin kalimat dengan pola bunpou pilihanmu', mat: 2 },
+    kensetsu: { ic: '建', name: 'Tanya Kensetsu',  desc: 'Tanya isi buku SSW Kensetsu, dijawab dari kutipan buku', mat: 0 }
   };
   const TOOLS = [
-    { id: 'menulis',  ic: '筆', name: 'Latihan Menulis', desc: 'Tulis tangan di kanvas, dicek AI' },
-    { id: 'kensetsu', ic: '建', name: 'Tanya Kensetsu',  desc: 'Tanya isi buku SSW Kensetsu' }
+    { id: 'menulis',  ic: '筆', name: 'Latihan Menulis', desc: 'Tulis tangan di kanvas, dicek AI' }
   ];
+  const KS_IDEAS = ['Apa itu 安全帯 dan kapan dipakai?', 'Jam kerja dan lembur diatur bagaimana?', 'Apa arti 墨出し dan fungsinya?', 'Bagaimana cara mencegah jatuh dari ketinggian?'];
   const IDEAS = ['Bedanya は dan が apa?', 'Cara pakai ～ている?', 'Jelaskan partikel に dan で', 'Kapan pakai ～てください?'];
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -32,6 +33,68 @@
   }
   function blank(mode) { return { id: uid(), mode: mode || 'bebas', title: 'Chat baru', sys: '', msgs: [], t: Date.now(), u: Date.now() }; }
   function keyOk() { try { return !!localStorage.getItem(AI_KEY_STORE + '_' + AI_PROVIDER); } catch (e) { return false; } }
+
+  // ── Tanya Kensetsu: ambil kutipan buku yang paling cocok dengan pertanyaan (bukan seluruh buku) ──
+  const SYS_KS = 'Kamu asisten belajar untuk pekerja asing (SSW Kensetsu / konstruksi) di Jepang. Jawab dalam bahasa Indonesia yang sederhana dan singkat. ' +
+    'Utamakan KUTIPAN BUKU yang diberikan; sebut nomor sub-bab (mis. 3.2.1) bila memakainya. Untuk istilah Jepang tulis kanji, cara baca (hiragana), dan artinya. ' +
+    'Jika kutipan tidak memuat jawabannya, katakan "Tidak ada di kutipan buku", lalu beri jawaban singkat dari pengetahuan umum dan beri label "(di luar buku)". Jangan mengarang isi buku.';
+  const KS_STOP = new Set('yang dan atau di ke dari untuk dengan pada adalah itu ini apa apakah bagaimana mengapa kenapa kapan siapa dimana berapa saya kamu dalam akan bisa harus tidak ada sebagai oleh juga lebih sudah jika kalau buku jelaskan'.split(' '));
+  let KS_IDX = null;
+  const ksPlain = t => String(t || '').replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1');
+  const ksFlat = v => Array.isArray(v) ? v.map(ksFlat).join(' | ') : String(v == null ? '' : v);
+  function ksBuild() {
+    if (KS_IDX) return KS_IDX;
+    KS_IDX = [];
+    if (typeof KENSETSU === 'undefined') return KS_IDX;
+    let page = null;
+    KENSETSU.chapters.forEach(ch => ch.sections.forEach(sec => {
+      const st = ksPlain(sec.t);
+      (sec.b || []).forEach(b => {
+        if (b[0] === 'pb') { page = b[1]; return; }
+        if (b[0] === 'div') return;
+        const jp = ksPlain(b[0] === 'tbl' ? ksFlat(b[1]) : b[1]);
+        const id = b[0] === 'tbl' ? ksFlat(b[2]) : (b[2] || '');
+        if (!jp && !id) return;
+        KS_IDX.push({ sid: sec.id, st, stLow: st.toLowerCase(), p: page, jp, id, low: String(id).toLowerCase() });
+      });
+    }));
+    return KS_IDX;
+  }
+  function ksPick(q) {
+    const lat = [...new Set((q.toLowerCase().match(/[a-zà-ÿ0-9]{3,}/g) || []).filter(w => !KS_STOP.has(w)))], grams = new Set();
+    (q.match(/[\u3040-\u30ff\u4e00-\u9fff々ー]{2,}/g) || []).forEach(r => { if (r.length <= 3) grams.add(r); for (let i = 0; i < r.length - 1; i++) grams.add(r.slice(i, i + 2)); });
+    const scored = [];
+    ksBuild().forEach(e => {
+      let sc = 0;
+      lat.forEach(w => { if (e.low.includes(w)) sc += 2 + Math.min(3, e.low.split(w).length - 1); if (e.stLow.includes(w)) sc += 3; });
+      grams.forEach(g => { if (e.jp.includes(g)) sc += 1.5; if (e.st.includes(g)) sc += 2; });
+      if (sc > 0) scored.push({ e, sc });
+    });
+    scored.sort((a, b) => b.sc - a.sc);
+    let text = '', used = 0; const refs = [], seen = new Set();
+    for (const { e } of scored) {
+      if (used >= 8) break;
+      const part = `[${e.sid} ${e.st}${e.p ? ' · hal.' + e.p : ''}]\nJP: ${e.jp.slice(0, 240)}${e.id ? '\nID: ' + String(e.id).slice(0, 380) : ''}\n`;
+      if (text.length + part.length > 3000) continue;
+      text += part + '\n'; used++;
+      if (!seen.has(e.sid)) { seen.add(e.sid); refs.push({ id: e.sid, t: e.st.slice(0, 18), p: e.p }); }
+    }
+    return { text: text.trim(), refs };
+  }
+  // jawaban tersimpan dari tab Kensetsu lama → jadi chat (sekali saja)
+  function migrateKsQA() {
+    try {
+      if (localStorage.getItem('nihongo_ai_ksqa_migrated')) return;
+      const a = JSON.parse(localStorage.getItem('nihongo_ks_ai_qa') || '[]');
+      if (Array.isArray(a) && a.length) a.forEach(x => {
+        if (!x || !x.q || !x.a) return;
+        const c = blank('kensetsu'); c.title = String(x.q).replace(/\s+/g, ' ').slice(0, 42); c.t = c.u = x.ts || Date.now();
+        c.msgs = [{ role: 'user', content: x.q }, { role: 'assistant', content: x.a, refs: x.refs || [] }]; chats.push(c);
+      });
+      localStorage.setItem('nihongo_ai_ksqa_migrated', '1');
+      persist();
+    } catch (e) {}
+  }
 
   // ── prompt per mode ──
   function packList(items, fmt, budget) {
@@ -128,18 +191,24 @@ Mulai dengan satu kalimat sapaan singkat lalu tugas pertama.`;
     if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Koneksi bermasalah. Cek internet lalu coba lagi.';
     return 'Gagal mendapat balasan. ' + m.slice(0, 140);
   }
+  function refsHtml(refs) {
+    if (!refs || !refs.length) return '';
+    return '<div class="aic-refs">' + refs.map(r => `<a href="../kensetsu/#p${r.p || ''}" title="Buka di buku">${esc(r.id)} · ${esc(r.t)}${r.p ? ' · hal.' + r.p : ''}</a>`).join('') + '</div>';
+  }
   function renderMsgs() {
     const box = $('aicMsgs'); if (!box) return;
     if (!cur.msgs.length && !busy) { box.innerHTML = emptyHtml(); return; }
     const last = cur.msgs.length - 1;
     box.innerHTML = cur.msgs.map((m, i) => m.role === 'user'
       ? `<div class="aic-m u"><div class="b">${md(m.content)}</div></div>`
-      : `<div class="aic-m a"><div class="av" aria-hidden="true">${MODES[cur.mode].ic}</div><div class="bw"><div class="b">${md(m.content)}</div><div class="act"><button type="button" onclick="aiApp.copy(${i},this)">Salin</button>${i === last && !busy ? '<button type="button" onclick="aiApp.regen()">Ulangi</button>' : ''}</div></div></div>`).join('') +
+      : `<div class="aic-m a"><div class="av" aria-hidden="true">${MODES[cur.mode].ic}</div><div class="bw"><div class="b">${md(m.content)}</div>${refsHtml(m.refs)}<div class="act"><button type="button" onclick="aiApp.copy(${i},this)">Salin</button>${i === last && !busy ? '<button type="button" onclick="aiApp.regen()">Ulangi</button>' : ''}</div></div></div>`).join('') +
       (busy ? '<div class="aic-m a"><div class="av" aria-hidden="true">' + MODES[cur.mode].ic + '</div><div class="bw"><div class="b aic-typing"><i></i><i></i><i></i></div></div></div>' : '') +
       (lastErr ? `<div class="aic-err"><span>${esc(lastErr)}</span><button type="button" onclick="aiApp.retry()">Coba lagi</button></div>` : '');
     box.scrollTop = box.scrollHeight;
   }
   function emptyHtml() {
+    if (cur.mode === 'kensetsu') return `<div class="aic-empty"><div class="aic-hello">建設</div><h2>Tanya isi buku Kensetsu</h2><p>Jawaban disusun dari kutipan buku yang paling cocok, lengkap dengan tautan ke halamannya.</p>
+      <div class="aic-ideas">${KS_IDEAS.map(q => `<button type="button" onclick="aiApp.send(this.textContent)">${esc(q)}</button>`).join('')}</div></div>`;
     const cards = Object.keys(MODES).map(k => `<button type="button" class="aic-card" onclick="aiApp.pickMode('${k}')"><span class="ic">${MODES[k].ic}</span><b>${MODES[k].name}</b><small>${MODES[k].desc}</small></button>`).join('') +
       TOOLS.map(t => `<button type="button" class="aic-card" onclick="aiOpenTool('${t.id}')"><span class="ic">${t.ic}</span><b>${t.name}</b><small>${t.desc}</small></button>`).join('');
     return `<div class="aic-empty"><div class="aic-hello">先生</div><h2>Mau belajar apa hari ini?</h2><p>Tanya langsung di bawah, atau pilih mode latihan.</p>
@@ -149,7 +218,7 @@ Mulai dengan satu kalimat sapaan singkat lalu tugas pertama.`;
   function renderBar() {
     $('aicTitle').textContent = cur.msgs.length ? cur.title : 'Chat baru';
     $('aicModeBtn').innerHTML = `<span>${MODES[cur.mode].ic}</span>${MODES[cur.mode].name}<em>▾</em>`;
-    const inp = $('aicInput'); inp.placeholder = cur.mode === 'kata' || cur.mode === 'bunpou' ? 'Ketik jawabanmu…' : cur.mode === 'kaiwa' ? 'Balas dalam bahasa Jepang…' : 'Tanya sesuatu…';
+    const inp = $('aicInput'); inp.placeholder = cur.mode === 'kata' || cur.mode === 'bunpou' ? 'Ketik jawabanmu…' : cur.mode === 'kaiwa' ? 'Balas dalam bahasa Jepang…' : cur.mode === 'kensetsu' ? 'Tanya isi buku…' : 'Tanya sesuatu…';
     $('aicSend').disabled = busy || !inp.value.trim();
   }
   function renderAll() { renderBar(); renderMsgs(); renderDrawer(); }
@@ -158,10 +227,15 @@ Mulai dengan satu kalimat sapaan singkat lalu tugas pertama.`;
   async function reply() {
     busy = true; lastErr = null; renderAll();
     try {
-      let ctx = cur.msgs.slice(-CTX_MSGS); while (ctx.length && ctx[0].role !== 'user') ctx.shift();
-      const out = await callAI([{ role: 'system', content: cur.sys || SYS_BEBAS }, ...ctx]);
+      let ctx = cur.msgs.slice(-CTX_MSGS).map(m => ({ role: m.role, content: m.content })); while (ctx.length && ctx[0].role !== 'user') ctx.shift();
+      let refs = null;
+      if (cur.mode === 'kensetsu' && ctx.length) {   // kutipan buku dicari ulang tiap pertanyaan
+        const li = ctx.length - 1, k = ksPick(ctx[li].content); refs = k.refs;
+        ctx[li] = { role: 'user', content: `KUTIPAN BUKU:\n${k.text || '(tidak ada kutipan yang cocok)'}\n\nPERTANYAAN: ${ctx[li].content}` };
+      }
+      const out = await callAI([{ role: 'system', content: cur.sys || (cur.mode === 'kensetsu' ? SYS_KS : SYS_BEBAS) }, ...ctx]);
       if (!out) throw new Error('Balasan kosong dari AI');
-      cur.msgs.push({ role: 'assistant', content: out }); cur.u = Date.now(); persist();
+      cur.msgs.push(refs ? { role: 'assistant', content: out, refs } : { role: 'assistant', content: out }); cur.u = Date.now(); persist();
     } catch (e) { lastErr = friendly(e); }
     busy = false; renderAll();
   }
@@ -317,13 +391,16 @@ Mulai dengan satu kalimat sapaan singkat lalu tugas pertama.`;
   function init() {
     if (!$('aic')) return;
     document.body.classList.add('ai-on');
+    const st = document.createElement('style');
+    st.textContent = '.aic-refs{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem}.aic-refs a{border:1px solid var(--border);background:var(--bg);color:var(--text2);border-radius:999px;padding:.2rem .65rem;font-family:var(--font-mono);font-size:.68rem;text-decoration:none}.aic-refs a:hover{border-color:var(--accent);color:var(--accent)}';
+    document.head.appendChild(st);
     build();
     if (typeof initAISettings === 'function') initAISettings();
     toggleAISettings(false);
-    chats = load();
+    chats = load(); migrateKsQA();
     let id = null; try { id = localStorage.getItem(ACT_KEY); } catch (e) {}
     cur = chats.find(c => c.id === id) || blank('bebas');   // buka lagi chat terakhir; kalau tidak ada, chat baru
     renderAll();
   }
-  window.aiApp = { init, send, retry, regen, copy, open, fresh, del, rename, clearAll, renderDrawer, openDrawer, closeDrawer, openSheet, closeSheet, openModes, pickMode, tool, startMode };
+  window.aiApp = { init, send, retry, regen, copy, open, fresh, del, rename, clearAll, renderDrawer, openDrawer, closeDrawer, openSheet, closeSheet, openModes, pickMode, tool, startMode, openMode: function (k) { aiCloseTool(); closeSheet(); pickMode(k); } };
 })();

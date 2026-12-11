@@ -1,13 +1,11 @@
 // ai-hub.js — bagian dari NihonReview
-// Halaman AI = chat (ai-app.js). Dua alat tambahan dibuka dari menu mode: Latihan Menulis & Tanya Kensetsu.
+// Halaman AI = chat (ai-app.js). Satu alat tambahan di luar chat: Latihan Menulis (kanvas). "kensetsu" kini mode chat biasa.
 function aiOpenTool(name) {
+  if (name === 'kensetsu') { if (window.aiApp) aiApp.openMode('kensetsu'); return; }
   const box = document.getElementById('aicTool'); if (!box) return;
-  const ids = { menulis: 'aiPanelMenulis', kensetsu: 'aiPanelKensetsu' };
-  Object.keys(ids).forEach(k => { const e = document.getElementById(ids[k]); if (e) e.style.display = k === name ? 'block' : 'none'; });
-  document.getElementById('aicToolTitle').textContent = name === 'menulis' ? 'Latihan Menulis' : 'Tanya Kensetsu';
   box.hidden = false; document.body.classList.add('aic-tool-open');
-  if (name === 'menulis' && typeof initWSetup === 'function') initWSetup();
-  try { history.replaceState(null, '', '#' + name); } catch (e) {}
+  if (typeof initWSetup === 'function') initWSetup();
+  try { history.replaceState(null, '', '#menulis'); } catch (e) {}
   box.scrollTop = 0;
 }
 function aiCloseTool() {
@@ -15,5 +13,3 @@ function aiCloseTool() {
   document.body.classList.remove('aic-tool-open');
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 }
-// tombol tab yang disisipkan ai-kensetsu.js memanggil fungsi ini
-function aiSwitchTab(tab) { aiOpenTool(tab === 'menulis' ? 'menulis' : 'kensetsu'); }
