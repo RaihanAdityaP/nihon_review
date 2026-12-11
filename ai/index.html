@@ -6,8 +6,8 @@
 <title>AI · 日本語復習</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../assets/css/style.css?v=202612101200">
-<link rel="stylesheet" href="../assets/css/ai-app.css?v=202612101200">
+<link rel="stylesheet" href="../assets/css/style.css?v=202612101400">
+<link rel="stylesheet" href="../assets/css/ai-app.css?v=202612101400">
 <script>
   // Terapkan tema tersimpan sebelum render, biar tidak ada "flash" warna salah
   (function(){
@@ -18,9 +18,9 @@
 </script>
 </head>
 <body>
-<script src="../assets/config.js?v=202612101200"></script>
-<script src="../assets/js/nr-boot.js?v=202612101200"></script>
-<script src="../assets/js/layout.js?v=202612101200"></script>
+<script src="../assets/config.js?v=202612101400"></script>
+<script src="../assets/js/nr-boot.js?v=202612101400"></script>
+<script src="../assets/js/layout.js?v=202612101400"></script>
 <main>
 
 <div id="pageAI" class="page active">
@@ -28,10 +28,9 @@
 
   <!-- alat tambahan: dibuka dari menu mode di chat -->
   <div id="aicTool" class="aic-tool" hidden>
-    <div class="aic-tbar"><button type="button" class="aic-ib" onclick="aiCloseTool()" aria-label="Kembali ke chat">←</button><b id="aicToolTitle"></b></div>
+    <div class="aic-tbar"><button type="button" class="aic-ib" onclick="aiCloseTool()" aria-label="Kembali ke chat">←</button><b>Latihan Menulis</b></div>
     <div class="aic-tbody">
-      <div id="aiTabBar" hidden></div>
-      <div id="aiPanelMenulis" style="display:none">
+      <div id="aiPanelMenulis">
     <div class="sec-sub">Karakter panduan muncul transparan di kanvas — timpa langsung di atasnya untuk latihan menulis tangan. Hasil coretanmu dicek otomatis oleh AI.</div>
 
     <div class="qsetup" id="wSetup">
@@ -109,6 +108,6 @@
 </div>
 
 </main>
-<script>NR.run([{"src": "../assets/data.js?v=202612101200"}, {"src": "../assets/js/core.js?v=202612101200"}, {"src": "../assets/js/notes.js?v=202612101200"}, {"src": "../assets/js/cats.js?v=202612101200"}, {"src": "../assets/js/catpicker.js?v=202612101200"}, {"src": "../assets/js/items.js?v=202612101200"}, {"src": "../assets/js/filters.js?v=202612101200"}, {"src": "../assets/js/ai-settings.js?v=202612101200"}, {"src": "../assets/js/ai-hub.js?v=202612101200"}, {"src": "../assets/js/ai-menulis.js?v=202612101200"}, {"src": "../assets/kensetsu-data.js?v=202612101200"}, {"src": "../assets/js/ai-kensetsu.js?v=202612101200"}, {"src": "../assets/js/ai-app.js?v=202612101200"}, {"code": "initAIKensetsu();\ninitWSetup();\nwInitCanvasEvents();\naiApp.init();\n// alat dibuka lewat #menulis / #kensetsu (mis. tombol \"Tanya AI\" di halaman Kensetsu)\n(function () {\n  function fromHash() { var h = (location.hash || '').slice(1); if (h === 'menulis' || h === 'kensetsu') aiOpenTool(h); else if (!h) aiCloseTool(); }\n  fromHash(); window.addEventListener('hashchange', fromHash);\n})();"}]);</script>
+<script>NR.run([{"src": "../assets/data.js?v=202612101400"}, {"src": "../assets/js/core.js?v=202612101400"}, {"src": "../assets/js/notes.js?v=202612101400"}, {"src": "../assets/js/cats.js?v=202612101400"}, {"src": "../assets/js/catpicker.js?v=202612101400"}, {"src": "../assets/js/items.js?v=202612101400"}, {"src": "../assets/js/filters.js?v=202612101400"}, {"src": "../assets/js/ai-settings.js?v=202612101400"}, {"src": "../assets/js/ai-hub.js?v=202612101400"}, {"src": "../assets/js/ai-menulis.js?v=202612101400"}, {"src": "../assets/kensetsu-data.js?v=202612101400"}, {"src": "../assets/js/ai-app.js?v=202612101400"}, {"code": "initWSetup();\nwInitCanvasEvents();\naiApp.init();\n// alat dibuka lewat #menulis / #kensetsu (mis. tombol \"Tanya AI\" di halaman Kensetsu)\n(function () {\n  function fromHash() { var h = (location.hash || '').slice(1); if (h === 'menulis') aiOpenTool(h); else if (h === 'kensetsu') aiApp.openMode('kensetsu'); else if (!h) aiCloseTool(); }\n  fromHash(); window.addEventListener('hashchange', fromHash);\n})();"}]);</script>
 </body>
 </html>
