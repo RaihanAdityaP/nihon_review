@@ -1,12 +1,14 @@
 // page-partikel.js — NihonReview · halaman Partikel (UI v2)
-// Daftar ringkas per jenis + cari/filter ala Materi + lembar detail (penjelasan + contoh berromaji).
-// Pakai gaya daftar & lembar dari bunpou.css (kelas bp-*) + sedikit tambahan di partikel.css.
+// Daftar ringkas per jenis + filter ala Materi (kolom cari + kotak Jenis · Status) + lembar detail (penjelasan + contoh berromaji).
+// Pakai gaya daftar & lembar dari bunpou.css (kelas bp-*), kotak filter dari tilefilter.css, sedikit tambahan di partikel.css.
 // ─────────────────────────────────────────────────────
 
 const PT_GRP_RANK = { dasar: 0, adv: 1, konj: 2, pola: 3 };
 const PT_GRP_OPTS = [['dasar', 'Partikel Dasar'], ['adv', 'Partikel Lanjutan'], ['konj', 'Konjungsi Gramatikal'], ['pola', 'Pola Tata Bahasa']];
+const PT_GRP_ICON = { dasar: 'は', adv: 'で', konj: 'の', pola: '型' };
 let PT_ITEMS = [];
-let ptFilter = null;
+let ptFilter = null;   // kolom cari
+let ptTF = null;       // kotak Jenis / Status
 
 function ptBuildItems() {
   PT_ITEMS = [];
@@ -190,15 +192,31 @@ function initPartikel() {
   ptBuildItems();
   const fEl = document.getElementById('partikelFilters');
   if (fEl && typeof createFilterBar === 'function') {
-    ptFilter = createFilterBar(fEl, [
-      { id: 'jenis', label: 'Jenis', options: PT_GRP_OPTS },
-      { id: 'status', label: 'Status', options: [['belum', 'Belum paham'], ['sudah', 'Sudah paham']] }
-    ], () => filterPartikel(), {
+    ptFilter = createFilterBar(fEl, [], () => filterPartikel(), {
       countFn: () => document.querySelectorAll('#ptContent .bp-row:not([hidden])').length,
       search: { inputId: 'partikelSearchInput', placeholder: 'Cari partikel, romaji, atau arti…', historyKey: 'partikel', onInput: () => filterPartikel() }
     });
     ptFilter.render();
   }
+  ptTF = createTileFilter({
+    mount: document.getElementById('partikelTiles'),
+    cols: 2,
+    count: () => PT_ITEMS.filter(p => !p.hidden).length,
+    onChange: () => filterPartikel(),
+    tiles: [
+      { id: 'jenis', icon: '助', title: 'Jenis', noun: 'jenis', search: 'Cari jenis…', sub: () => PT_GRP_OPTS.length + ' jenis',
+        sections: () => [{ title: 'Jenis partikel', items: PT_GRP_OPTS.map(([k, l]) => ({ key: k, name: l, icon: PT_GRP_ICON[k], sub: PT_ITEMS.filter(p => p.grp === k).length + ' kartu' })) }] },
+      { id: 'status', icon: '済', title: 'Status', noun: 'pilihan', search: 'Cari status…', sub: () => 'belum · paham',
+        sections: () => {
+          const d = PT_ITEMS.filter(p => ptDone.has(p.id)).length;
+          return [{ title: 'Status belajar', items: [
+            { key: 'belum', name: 'Belum paham', icon: '未', sub: (PT_ITEMS.length - d) + ' kartu' },
+            { key: 'sudah', name: 'Sudah paham', icon: '済', sub: d + ' kartu' }
+          ] }];
+        } }
+    ]
+  });
+  ptTF.render();
   renderPartikel();
 }
 
@@ -228,7 +246,7 @@ function renderPartikel() {
       }).join('')}</div>
     </section>`;
   });
-  html += `<div class="bp-empty" hidden>Tidak ada partikel yang cocok. Coba kata kunci lain.</div>`;
+  html += `<div class="bp-empty" hidden>Tidak ada partikel yang cocok. Coba kata kunci atau filter lain.</div>`;
   el.innerHTML = html;
   ptRefreshDone();
   filterPartikel();
@@ -252,19 +270,19 @@ function ptRefreshDone() {
   const sm = document.getElementById('ptSummary'); if (sm) sm.textContent = PT_ITEMS.length + ' kartu · ' + total + ' paham';
 }
 
-// cari + filter (Jenis, Status)
+// cari + kotak filter (Jenis, Status). Pilihan dalam satu kotak = ATAU; antar kotak = DAN.
 function filterPartikel() {
   const c = document.getElementById('ptContent'); if (!c) return;
   const inp = document.getElementById('partikelSearchInput');
   const q = ((inp && inp.value) || '').trim().toLowerCase();
   const terms = q.split(/\s+/).filter(Boolean);
-  const jenis = ptFilter && ptFilter.state.jenis ? ptFilter.state.jenis : new Set();
-  const status = ptFilter && ptFilter.state.status ? ptFilter.state.status : new Set();
-  c.classList.toggle('bp-searching', !!q);
+  const jenis = ptTF ? ptTF.get('jenis') : new Set();
+  const status = ptTF ? ptTF.get('status') : new Set();
+  c.classList.toggle('bp-searching', !!q || jenis.size > 0 || status.size === 1);
   PT_ITEMS.forEach(p => {
     let ok = !q || p.search.includes(q) || terms.every(t => p.search.includes(t));
     if (ok && jenis.size && !jenis.has(p.grp)) ok = false;
-    if (ok && status.size === 1) { const d = ptDone.has(p.id); if (status.has('sudah') !== d) ok = false; }
+    if (ok && status.size === 1 && status.has('sudah') !== ptDone.has(p.id)) ok = false;
     p.hidden = !ok;
   });
   c.querySelectorAll('.bp-row').forEach(r => { r.hidden = PT_ITEMS[r.dataset.i].hidden; });
