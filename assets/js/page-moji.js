@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────
 // MOJI — halaman sendiri (Hiragana / Katakana / Kanji dalam satu halaman, dipisah lewat tab).
 // Hiragana & Katakana tampil sebagai TABEL kana (baris a-i-u-e-o); kalau sedang mencari,
-// atau di tab Kanji, tampil sebagai daftar seperti biasa.
+// atau di tab Kanji, tampil sebagai daftar. Tab Kanji punya kotak filter ala Materi (Sumber · Tema).
 // ─────────────────────────────────────────────────────
 const MOJI_TABS = [
   { key: 'hiragana', label: 'Hiragana' },
@@ -13,18 +13,41 @@ const MOJI_SOURCE = { hiragana: 'Hiragana', katakana: 'Katakana', kanji: 'Kanji'
 let mojiActiveTab = 'hiragana';
 let mojiPage = 1;
 const MOJI_PAGE_SIZE = 40;
-// Sub-filter khusus tab Kanji (sumber: modul vs Irodori) ada di halaman filter, lewat tombol di samping kolom cari.
-let mojiFilter = null;
+let mojiFilter = null;   // kolom cari + riwayat
+let mojiTF = null;       // kotak filter (khusus tab Kanji)
+let mojiLastCount = 0;
+
+function mojiKanjiSources() {
+  const n = {};
+  KANJI.forEach(k => { const s = k.sumber || 'modul'; n[s] = (n[s] || 0) + 1; });
+  const names = { modul: 'Modul (Hari)', irodori: 'Irodori' };
+  return Object.keys(n).map(s => ({ key: s, name: names[s] || s, sub: n[s] + ' kanji' }));
+}
+function mojiKanjiTemas() {
+  const order = [], cnt = {};
+  KANJI.forEach(k => { if (!k.tema) return; if (!(k.tema in cnt)) { cnt[k.tema] = 0; order.push(k.tema); } cnt[k.tema]++; });
+  return order.map(t => ({ key: t, name: t, sub: cnt[t] + ' kanji' }));
+}
 function initMojiFilters() {
-  mojiFilter = createFilterBar(document.getElementById('mojiFilters'), [
-    { id: 'src', label: 'Sumber kanji', options: [['modul', 'Modul (Hari)'], ['irodori', 'Irodori']], show: () => mojiActiveTab === 'kanji', hiddenHint: 'Filter sumber hanya tersedia di tab Kanji.' }
-  ], () => renderMojiResults(true), {
+  mojiFilter = createFilterBar(document.getElementById('mojiFilters'), [], () => renderMojiResults(true), {
     countFn: () => mojiLastCount,
     search: { inputId: 'mojiSearchInput', placeholder: 'Cari karakter, cara baca, atau arti…', historyKey: 'moji', onInput: () => renderMojiResults(true) }
   });
   mojiFilter.render();
+  mojiTF = createTileFilter({
+    mount: document.getElementById('mojiTiles'),
+    cols: 2,
+    count: () => mojiLastCount,
+    onChange: () => renderMojiResults(true),
+    tiles: [
+      { id: 'sumber', icon: '本', title: 'Sumber', noun: 'sumber', search: 'Cari sumber…', visible: () => mojiActiveTab === 'kanji',
+        sub: () => mojiKanjiSources().length + ' sumber', sections: () => [{ title: 'Sumber kanji', items: mojiKanjiSources() }] },
+      { id: 'tema', icon: '題', title: 'Tema', noun: 'tema', search: 'Cari tema kanji…', visible: () => mojiActiveTab === 'kanji',
+        sub: () => mojiKanjiTemas().length + ' tema', sections: () => [{ title: 'Tema kanji', items: mojiKanjiTemas() }] }
+    ]
+  });
+  mojiTF.render();
 }
-let mojiLastCount = 0;
 function renderMojiTabs() {
   const el = document.getElementById('mojiTabs');
   if (!el) return;
@@ -34,7 +57,7 @@ function switchMojiTab(key, btn) {
   mojiActiveTab = key;
   document.querySelectorAll('#mojiTabs .cat-btn').forEach(b => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-  if (mojiFilter) { mojiFilter.state.src.clear(); mojiFilter.render(); }
+  if (mojiTF) { mojiTF.get('sumber').clear(); mojiTF.get('tema').clear(); mojiTF.render(); }
   renderMojiResults(true);
 }
 function mojiGoPage(p) {
@@ -94,9 +117,13 @@ function renderMojiResults(resetPage) {
   const src = MOJI_SOURCE[mojiActiveTab];
   const qEl = document.getElementById('mojiSearchInput');
   const q = qEl ? qEl.value.trim().toLowerCase() : '';
+  const isKanji = mojiActiveTab === 'kanji';
+  const sumber = mojiTF ? mojiTF.get('sumber') : new Set();
+  const tema = mojiTF ? mojiTF.get('tema') : new Set();
   const filtered = KAMUS_ALL.filter(w => {
     if (w.source !== src) return false;
-    if (mojiActiveTab === 'kanji' && mojiFilter && mojiFilter.any('src') && !mojiFilter.has('src', w.sumber)) return false;
+    if (isKanji && sumber.size && !sumber.has(w.sumber)) return false;
+    if (isKanji && tema.size && !tema.has(w.group)) return false;
     if (!q) return true;
     return (w.kana || '').toLowerCase().includes(q) || (w.kanji || '').includes(q) || (w.arti || '').toLowerCase().includes(q) || (w.group || '').toLowerCase().includes(q) ||
       (w.romaji || '').toLowerCase().includes(q) ||
@@ -109,21 +136,20 @@ function renderMojiResults(resetPage) {
   if (countEl) countEl.innerHTML = `<span>HASIL</span><span>${filtered.length} ${mojiActiveTab}</span>`;
   const el = document.getElementById('mojiResults');
   if (!el) return;
-  if (!filtered.length) { el.innerHTML = `<div class="kamus-empty">Gak ketemu. Coba kata kunci lain.</div>`; return; }
+  if (!filtered.length) { el.innerHTML = `<div class="kamus-empty">Gak ketemu. Coba kata kunci atau filter lain.</div>`; return; }
 
   // Hiragana / Katakana tanpa pencarian -> tabel kana
-  if (mojiActiveTab !== 'kanji' && !q) {
+  if (!isKanji && !q) {
     el.innerHTML = `<div class="mj-chart">${mojiChartHtml(filtered)}</div>`;
     el.querySelectorAll('.mj-cell').forEach(c => { c.onclick = () => openKamusSheet(KAMUS_ALL[parseInt(c.dataset.i)]); });
     return;
   }
 
   // selain itu: daftar (Kanji berhalaman, hasil cari kana tanpa halaman karena jumlahnya kecil)
-  const paged = mojiActiveTab === 'kanji';
-  const totalPages = paged ? Math.max(1, Math.ceil(filtered.length / MOJI_PAGE_SIZE)) : 1;
+  const totalPages = isKanji ? Math.max(1, Math.ceil(filtered.length / MOJI_PAGE_SIZE)) : 1;
   if (mojiPage > totalPages) mojiPage = totalPages;
-  const start = paged ? (mojiPage - 1) * MOJI_PAGE_SIZE : 0;
-  const pageItems = paged ? filtered.slice(start, start + MOJI_PAGE_SIZE) : filtered;
-  el.innerHTML = kamusItemsHtml(pageItems) + (paged ? pagerHtml(mojiPage, totalPages, 'mojiGoPage', 'mojiToggleJump') : '');
+  const start = isKanji ? (mojiPage - 1) * MOJI_PAGE_SIZE : 0;
+  const pageItems = isKanji ? filtered.slice(start, start + MOJI_PAGE_SIZE) : filtered;
+  el.innerHTML = kamusItemsHtml(pageItems) + (isKanji ? pagerHtml(mojiPage, totalPages, 'mojiGoPage', 'mojiToggleJump') : '');
   bindKamusItemClicks(el);
 }

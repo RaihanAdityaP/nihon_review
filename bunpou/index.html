@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Space+Mono:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/style.css?v=202612080329">
 <link rel="stylesheet" href="../assets/css/bunpou.css?v=202612171200">
+<link rel="stylesheet" href="../assets/css/tilefilter.css?v=202612171900">
 <script>
   // Terapkan tema tersimpan sebelum render, biar tidak ada "flash" warna salah
   (function(){
@@ -25,13 +26,14 @@
 
 <div id="pageBunpou" class="page active">
     <div class="sec-title">文法 · Bunpou</div>
-    <div class="sec-sub">Pola kalimat dan tata bahasa. Ketuk kartu untuk membaca penjelasannya.</div>
+    <div class="sec-sub">Pola kalimat dan tata bahasa. Cari langsung, atau pilih lewat kotak Buku, Tema, dan Status. Ketuk kartu untuk membaca penjelasannya.</div>
     <div id="bunpouFilters"></div>
+    <div id="bunpouTiles"></div>
     <div class="furi-bar"><button id="furiBtn" class="furi-chip sel" onclick="toggleFuri()">ふりがな ON</button></div>
     <div id="bunpouContent"></div>
   </div>
 
 </main>
-<script>NR.run([{"src": "../assets/data.js?v=202612080329"}, {"src": "../assets/js/acc.js?v=202612080329"}, {"src": "../assets/js/filters.js?v=202612080329"}, {"src": "../assets/js/page-bunpou.js?v=202612171400"}, {"code": "initBunpouFilters();\nrenderBunpou();"}]);</script>
+<script>NR.run([{"src": "../assets/data.js?v=202612080329"}, {"src": "../assets/js/acc.js?v=202612080329"}, {"src": "../assets/js/filters.js?v=202612080329"}, {"src": "../assets/js/tilefilter.js?v=202612171900"}, {"src": "../assets/js/page-bunpou.js?v=202612171900"}, {"code": "initBunpouFilters();\nrenderBunpou();"}]);</script>
 </body>
 </html>

@@ -1,32 +1,73 @@
 // page-bunpou.js — NihonReview · halaman Bunpou (UI v2)
 // Daftar ringkas (tema bisa dibuka-tutup) + lembar detail terstruktur.
-// Pilihan Buku & Status ada di tombol filter di samping kolom cari (sama seperti Materi).
+// Filter ala Materi: kolom cari + tiga kotak (Buku · Tema · Status) — lihat tilefilter.js.
 // Data tidak diubah: catatan panjang dipecah otomatis dari label CARA PEMBENTUKAN / FUNGSI / dst.
 // ─────────────────────────────────────────────────────
 
-// 'all' = semua buku digabung, tiap tema diberi awalan nama bukunya.
-let currentBunpouBook = 'all';
 // "Bunpou Tambahan": kelompok di luar buku modul & Irodori (bukan entri BOOKS).
 const BUNPOU_TAMBAHAN = { key: 'tambahan', label: 'Bunpou Tambahan' };
 function bunpouBookLabel(key) {
   if (key === BUNPOU_TAMBAHAN.key) return BUNPOU_TAMBAHAN.label;
   return BOOKS[key] ? BOOKS[key].label : key;
 }
-// ─── bar cari + filter (Buku, Status) ───
-let bunpouFilter = null;
+const bpBookOf = g => g.buku || 'minna';   // entri lama tanpa field `buku` dianggap 'minna'
+// urutan buku: buku bernomor dulu, lalu Tambahan, lalu buku lain yang kebetulan ada di data
+function bpBookKeys() {
+  const known = [...Object.keys(BOOKS).filter(k => !BOOKS[k].noBunpou), BUNPOU_TAMBAHAN.key];
+  const extra = [];
+  BUNPOU.forEach(g => { const b = bpBookOf(g); if (!known.includes(b) && !extra.includes(b)) extra.push(b); });
+  return known.concat(extra);
+}
+
+// ─── filter: kolom cari + tiga kotak ───
+let bunpouFilter = null;   // bar pencarian
+let bunpouTF = null;       // kotak Buku / Tema / Status
+function bpBookItems() {
+  const n = {};
+  BUNPOU.forEach(g => { const b = bpBookOf(g); n[b] = (n[b] || 0) + 1; });
+  return bpBookKeys().filter(k => n[k]).map(k => ({ key: k, name: bunpouBookLabel(k), sub: n[k] + ' kartu' }));
+}
+function bpTemaSections() {
+  const secs = [];
+  bpBookKeys().forEach(bk => {
+    const order = [], cnt = {};
+    BUNPOU.forEach(g => {
+      if (bpBookOf(g) !== bk) return;
+      const t = g.tema || 'Lainnya';
+      if (!(t in cnt)) { cnt[t] = 0; order.push(t); }
+      cnt[t]++;
+    });
+    if (order.length) secs.push({ title: bunpouBookLabel(bk), items: order.map(t => ({ key: bk + '||' + t, name: t, sub: cnt[t] + ' kartu' })) });
+  });
+  return secs;
+}
 function initBunpouFilters() {
-  const books = Object.entries(BOOKS).filter(([, b]) => !b.noBunpou).map(([k, b]) => [k, b.label]).concat([[BUNPOU_TAMBAHAN.key, BUNPOU_TAMBAHAN.label]]);
-  bunpouFilter = createFilterBar(document.getElementById('bunpouFilters'), [
-    { id: 'buku', label: 'Buku', options: books, single: true },
-    { id: 'status', label: 'Status', options: [['belum', 'Belum paham'], ['sudah', 'Sudah paham']] }
-  ], () => {
-    currentBunpouBook = [...bunpouFilter.state.buku][0] || 'all';
-    renderBunpou();
-  }, {
+  bunpouFilter = createFilterBar(document.getElementById('bunpouFilters'), [], () => filterBunpou(), {
     countFn: () => document.querySelectorAll('#bunpouContent .bp-row:not([hidden])').length,
     search: { inputId: 'bunpouSearchInput', placeholder: 'Cari pola, romaji, atau arti…', historyKey: 'bunpou', onInput: () => filterBunpou() }
   });
   bunpouFilter.render();
+  bunpouTF = createTileFilter({
+    mount: document.getElementById('bunpouTiles'),
+    cols: 3,
+    count: () => BP_GROUPS.filter(g => !g.hidden).length,
+    onChange: () => filterBunpou(),
+    tiles: [
+      { id: 'buku', icon: '本', title: 'Buku', noun: 'buku', search: 'Cari buku…', sub: () => bpBookItems().length + ' buku',
+        sections: () => [{ title: 'Buku', items: bpBookItems() }] },
+      { id: 'tema', icon: '題', title: 'Tema', noun: 'tema', search: 'Cari tema… (mis. Hari 5)',
+        sub: () => bpTemaSections().reduce((a, s) => a + s.items.length, 0) + ' tema', sections: bpTemaSections },
+      { id: 'status', icon: '済', title: 'Status', noun: 'pilihan', search: 'Cari status…', sub: () => 'belum · paham',
+        sections: () => {
+          const d = BP_GROUPS.filter(g => bpDone.has(g.id)).length;
+          return [{ title: 'Status belajar', items: [
+            { key: 'belum', name: 'Belum paham', icon: '未', sub: (BP_GROUPS.length - d) + ' kartu' },
+            { key: 'sudah', name: 'Sudah paham', icon: '済', sub: d + ' kartu' }
+          ] }];
+        } }
+    ]
+  });
+  bunpouTF.render();
 }
 
 function resolveBunpouItems(group) {
@@ -92,41 +133,33 @@ function bpSaveDone() { try { localStorage.setItem(BP_DONE_KEY, JSON.stringify([
 // ─────────────────────────────────────────────────────
 let BP_GROUPS = [];            // registri kartu yang sedang dirender
 const bpOpen = new Set();      // tema yang sedang terbuka
-let bpOpenFor = null;          // buku yang terakhir dipakai untuk menentukan default buka/tutup
+let bpOpenInit = false;
 
 function renderBunpou() {
   const el = document.getElementById('bunpouContent');
   if (!el || !Array.isArray(BUNPOU)) return;
 
-  // Kelompokkan array flat BUNPOU berdasarkan field `tema`, tapi cuma yang
-  // `buku`-nya cocok sama pilihan Buku (atau semuanya kalau 'all'). Entri lama
-  // tanpa field `buku` dianggap 'minna'.
-  const isAll = currentBunpouBook === 'all';
-  const bookKeys = [...Object.keys(BOOKS).filter(k => !BOOKS[k].noBunpou), BUNPOU_TAMBAHAN.key];
-  const bookOf = g => g.buku || 'minna';
+  // Kelompokkan array flat BUNPOU berdasarkan buku + `tema`. Semua buku ditampilkan;
+  // menyaring buku/tema dilakukan lewat kotak filter (filterBunpou).
+  const bookKeys = bpBookKeys();
   const byTema = {};
   const temaOrder = [];
   const meta = {};
-  BUNPOU.filter(g => isAll || bookOf(g) === currentBunpouBook).forEach(group => {
+  BUNPOU.forEach(group => {
+    const bk = bpBookOf(group);
     const t = group.tema || 'Lainnya';
-    const bi = bookKeys.indexOf(bookOf(group));
-    const bookIdx = bi === -1 ? bookKeys.length : bi;
-    const key = isAll ? bookOf(group) + '||' + t : t;
+    const key = bk + '||' + t;
     if (!byTema[key]) {
       byTema[key] = []; temaOrder.push(key);
-      const bookLabel = bunpouBookLabel(bookOf(group));
-      meta[key] = { bookIdx, tema: t, label: (isAll && !t.startsWith(bookLabel)) ? bookLabel + ' · ' + t : t };
+      const bookLabel = bunpouBookLabel(bk);
+      meta[key] = { bookIdx: bookKeys.indexOf(bk), tema: t, label: t.startsWith(bookLabel) ? t : bookLabel + ' · ' + t };
     }
     byTema[key].push(group);
   });
   temaOrder.sort((a, b) => (meta[a].bookIdx - meta[b].bookIdx) || 0);
 
-  // default buka/tutup: pilihan dengan sedikit tema -> terbuka semua; banyak tema -> tertutup
-  if (bpOpenFor !== currentBunpouBook) {
-    bpOpen.clear();
-    if (temaOrder.length <= 3) temaOrder.forEach(k => bpOpen.add(k));
-    bpOpenFor = currentBunpouBook;
-  }
+  // default: tema sedikit -> terbuka semua; banyak -> tertutup (dibuka otomatis saat mencari/menyaring)
+  if (!bpOpenInit) { if (temaOrder.length <= 3) temaOrder.forEach(k => bpOpen.add(k)); bpOpenInit = true; }
 
   BP_GROUPS = [];
   let html = `<div class="bp-bar">
@@ -139,7 +172,7 @@ function renderBunpou() {
     let rows = '';
     byTema[key].forEach((group, gi) => {
       const items = resolveBunpouItems(group);
-      const bk = bookOf(group);
+      const bk = bpBookOf(group);
       const tt = bpSplitTitle(group.judul);
       const id = bk + '|' + (group.tema || 'Lainnya') + '|' + group.judul;
       const idx = BP_GROUPS.length;
@@ -148,7 +181,7 @@ function renderBunpou() {
         ...items.map(it => [it.pola, it.romaji, it.arti, it.catatan,
           ...(it.contoh || []).map(e => [e.jp, e.r, e.id].join(' '))].join(' '))
       ].join(' ')).toLowerCase();
-      BP_GROUPS.push({ id, group, items, head: tt.head, sub: tt.sub, temaLabel: m.label, temaKey: key, search: searchTxt, hidden: false });
+      BP_GROUPS.push({ id, book: bk, group, items, head: tt.head, sub: tt.sub, temaLabel: m.label, temaKey: key, search: searchTxt, hidden: false });
       rows += `<button type="button" class="bp-row" data-i="${idx}" onclick="openBunpou(${idx})">
         <span class="bp-row-no">${String(gi + 1).padStart(2, '0')}</span>
         <span class="bp-row-main">
@@ -207,18 +240,23 @@ function bpRefreshDone() {
   if (sm) sm.textContent = BP_GROUPS.length + ' kartu · ' + total + ' paham';
 }
 
-// ─── pencarian + filter Status: cari di seluruh isi (pola, romaji, arti, catatan, contoh, nama tema/buku) ───
+// ─── pencarian + kotak filter. Cari di seluruh isi (pola, romaji, arti, catatan, contoh, nama tema/buku).
+// Beberapa pilihan dalam satu kotak = ATAU; antar kotak = DAN. ───
 function filterBunpou() {
   const inp = document.getElementById('bunpouSearchInput');
   const q = ((inp && inp.value) || '').trim().toLowerCase();
   const c = document.getElementById('bunpouContent');
   if (!c) return;
-  const status = bunpouFilter && bunpouFilter.state.status ? bunpouFilter.state.status : new Set();
+  const buku = bunpouTF ? bunpouTF.get('buku') : new Set();
+  const tema = bunpouTF ? bunpouTF.get('tema') : new Set();
+  const status = bunpouTF ? bunpouTF.get('status') : new Set();
   const byStatus = status.size === 1;
-  c.classList.toggle('bp-searching', !!q || byStatus);
+  c.classList.toggle('bp-searching', !!q || buku.size > 0 || tema.size > 0 || byStatus);
   const terms = q.split(/\s+/).filter(Boolean);
   BP_GROUPS.forEach(g => {
     let ok = !q || g.search.includes(q) || terms.every(t => g.search.includes(t));
+    if (ok && buku.size && !buku.has(g.book)) ok = false;
+    if (ok && tema.size && !tema.has(g.temaKey)) ok = false;
     if (ok && byStatus && status.has('sudah') !== bpDone.has(g.id)) ok = false;
     g.hidden = !ok;
   });
