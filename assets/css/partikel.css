@@ -1,0 +1,21 @@
+/* partikel.css — tambahan untuk halaman Partikel (daftar & lembar memakai kelas bp-* dari bunpou.css) */
+#ptContent [hidden]{display:none!important}
+
+/* ubin simbol partikel di tiap baris */
+.pt-tile{flex:none;min-width:56px;max-width:96px;padding:.4rem .5rem;border-radius:12px;background:var(--bg3);border:1px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:1.4rem;line-height:1.15;color:var(--text);text-align:center;overflow-wrap:anywhere}
+.pt-tile.md{font-size:1.1rem}
+.pt-tile.sm{font-size:.82rem}
+.pt-tile small{font-family:var(--font-mono);font-size:.58rem;font-weight:400;color:var(--text3);margin-top:.15rem}
+.pt-row .bp-row-h{font-family:var(--font-body);font-size:.96rem;line-height:1.4}
+
+/* kepala lembar detail */
+.pt-hero{display:flex;align-items:center;gap:1rem;padding:1.2rem 0 .3rem}
+.pt-big{font-family:var(--font-display);font-weight:700;font-size:3.4rem;line-height:1.2;color:var(--accent)}
+.pt-big.md{font-size:2.2rem}
+.pt-big.sm{font-size:1.4rem}
+.pt-rom{font-family:var(--font-mono);font-size:.95rem;color:var(--text2)}
+.pt-kind{font-size:.76rem;color:var(--text3);margin-top:.25rem;line-height:1.5}
+.pt-name{font-family:var(--font-body);font-size:1.2rem;font-weight:700;line-height:1.5;margin:.2rem 0 .2rem;color:var(--text)}
+
+/* penanda partikel di dalam contoh */
+.bp-ex-jp b.ph{color:var(--accent);font-weight:700;background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:4px;padding:0 .12em}
