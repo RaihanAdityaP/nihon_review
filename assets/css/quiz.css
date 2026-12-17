@@ -1,0 +1,36 @@
+/* quiz.css — NihonReview · Quiz: tampilan pengaturan v2 (lembar memakai kelas bp-* dari bunpou.css) */
+
+.qs-card{border:1px solid var(--border);background:var(--bg2);border-radius:16px;padding:1rem;margin-bottom:.9rem}
+.qs-card .qlabel{margin-top:0}
+.qs-card .qlabel:not(:first-child),.qs-card .qs-sub{margin-top:1.1rem}
+.qs-head{display:flex;align-items:baseline;justify-content:space-between;gap:.6rem;margin-bottom:.6rem}
+.qs-head .qlabel{margin:0}
+.qs-count{font-family:var(--font-mono);font-size:.7rem;color:var(--text3);white-space:nowrap}
+
+/* ringkasan materi */
+.qs-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.8rem;min-height:1.7rem;align-items:center}
+.qs-chip{font-size:.76rem;line-height:1.3;padding:.25rem .65rem;border-radius:999px;background:var(--bg4);color:var(--text2)}
+.qs-chip.more{background:none;border:1px dashed var(--border2);color:var(--text3)}
+.qs-empty{font-size:.82rem;line-height:1.5;color:var(--text3)}
+.qs-presets{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;margin-bottom:.8rem;padding-bottom:.1rem}
+.qs-presets::-webkit-scrollbar{display:none}
+.qs-presets .tbtn{flex:0 0 auto;white-space:nowrap}
+.qs-pick{width:100%;height:46px;border-radius:999px;border:1.5px solid var(--accent);background:none;color:var(--accent);font-family:var(--font-mono);font-size:.8rem;cursor:pointer}
+.qs-pick:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+
+/* opsi lain (bisa dilipat) */
+.qs-more summary{cursor:pointer;list-style:none;font-family:var(--font-mono);font-size:.8rem;color:var(--text2)}
+.qs-more summary::-webkit-details-marker{display:none}
+.qs-more summary::before{content:'▸ ';color:var(--accent)}
+.qs-more[open] summary::before{content:'▾ '}
+.qs-more summary small{margin-left:.4rem;font-size:.66rem;color:var(--text3)}
+.qs-more[open] summary{margin-bottom:.9rem}
+
+/* bilah mulai (menempel di bawah) */
+.qs-bar{position:sticky;bottom:0;z-index:20;background:var(--bg);border-top:1px solid var(--border);padding:.7rem 0 calc(.7rem + env(safe-area-inset-bottom,0px));margin-top:1rem}
+.qs-bar .qwarn{margin-bottom:.6rem}
+.qs-sum{font-family:var(--font-mono);font-size:.7rem;color:var(--text3);text-align:center;margin-bottom:.55rem}
+
+/* kaki lembar pilih materi: satu tombol penuh */
+.qs-sheet-foot{display:block}
+#qSheet .bp-scroll{padding-top:.4rem}

@@ -1,49 +1,32 @@
 // page-bunpou.js — NihonReview · halaman Bunpou (UI v2)
 // Daftar ringkas (tema bisa dibuka-tutup) + lembar detail terstruktur.
+// Pilihan Buku & Status ada di tombol filter di samping kolom cari (sama seperti Materi).
 // Data tidak diubah: catatan panjang dipecah otomatis dari label CARA PEMBENTUKAN / FUNGSI / dst.
 // ─────────────────────────────────────────────────────
 
-// 'all' = tab "Semua": gabungan semua buku, tiap tema diberi awalan nama bukunya.
+// 'all' = semua buku digabung, tiap tema diberi awalan nama bukunya.
 let currentBunpouBook = 'all';
-// Tab "Bunpou Tambahan": menu sendiri di luar buku modul & Irodori (bukan entri BOOKS).
+// "Bunpou Tambahan": kelompok di luar buku modul & Irodori (bukan entri BOOKS).
 const BUNPOU_TAMBAHAN = { key: 'tambahan', label: 'Bunpou Tambahan' };
 function bunpouBookLabel(key) {
   if (key === BUNPOU_TAMBAHAN.key) return BUNPOU_TAMBAHAN.label;
   return BOOKS[key] ? BOOKS[key].label : key;
 }
-function switchBunpouBook(bookKey, btn) {
-  if (bookKey !== 'all' && bookKey !== BUNPOU_TAMBAHAN.key && !BOOKS[bookKey]) return;
-  currentBunpouBook = bookKey;
-  document.querySelectorAll('#bunpouBookTabs .cat-btn').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  // sinkronkan pilihan Buku di halaman filter, lalu kosongkan kolom cari
-  if (bunpouFilter) { bunpouFilter.state.buku.clear(); if (bookKey !== 'all') bunpouFilter.state.buku.add(bookKey); bunpouFilter.render(); }
-  const qi = document.getElementById('bunpouSearchInput');
-  if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); }
-  renderBunpou();
-}
-// ─── bar cari + filter (pilihan Buku di sini sama dengan tab di atas) ───
+// ─── bar cari + filter (Buku, Status) ───
 let bunpouFilter = null;
 function initBunpouFilters() {
   const books = Object.entries(BOOKS).filter(([, b]) => !b.noBunpou).map(([k, b]) => [k, b.label]).concat([[BUNPOU_TAMBAHAN.key, BUNPOU_TAMBAHAN.label]]);
   bunpouFilter = createFilterBar(document.getElementById('bunpouFilters'), [
-    { id: 'buku', label: 'Buku', options: books, single: true }
+    { id: 'buku', label: 'Buku', options: books, single: true },
+    { id: 'status', label: 'Status', options: [['belum', 'Belum paham'], ['sudah', 'Sudah paham']] }
   ], () => {
     currentBunpouBook = [...bunpouFilter.state.buku][0] || 'all';
-    renderBunpou(); filterBunpou();
+    renderBunpou();
   }, {
     countFn: () => document.querySelectorAll('#bunpouContent .bp-row:not([hidden])').length,
     search: { inputId: 'bunpouSearchInput', placeholder: 'Cari pola, romaji, atau arti…', historyKey: 'bunpou', onInput: () => filterBunpou() }
   });
   bunpouFilter.render();
-}
-function renderBunpouBookTabs() {
-  const el = document.getElementById('bunpouBookTabs');
-  if (!el) return;
-  const tabs = [['all', 'Semua'], ...Object.entries(BOOKS).filter(([, b]) => !b.noBunpou).map(([key, b]) => [key, b.label]), [BUNPOU_TAMBAHAN.key, BUNPOU_TAMBAHAN.label]];
-  el.innerHTML = tabs.map(([key, label]) => `
-    <button class="cat-btn${key === currentBunpouBook ? ' active' : ''}" onclick="switchBunpouBook('${key}', this)">${label}</button>
-  `).join('');
 }
 
 function resolveBunpouItems(group) {
@@ -109,15 +92,14 @@ function bpSaveDone() { try { localStorage.setItem(BP_DONE_KEY, JSON.stringify([
 // ─────────────────────────────────────────────────────
 let BP_GROUPS = [];            // registri kartu yang sedang dirender
 const bpOpen = new Set();      // tema yang sedang terbuka
-let bpOpenFor = null;          // tab yang terakhir dipakai untuk menentukan default buka/tutup
+let bpOpenFor = null;          // buku yang terakhir dipakai untuk menentukan default buka/tutup
 
 function renderBunpou() {
-  renderBunpouBookTabs();
   const el = document.getElementById('bunpouContent');
   if (!el || !Array.isArray(BUNPOU)) return;
 
   // Kelompokkan array flat BUNPOU berdasarkan field `tema`, tapi cuma yang
-  // `buku`-nya cocok sama tab aktif (atau semuanya kalau tab "Semua"). Entri lama
+  // `buku`-nya cocok sama pilihan Buku (atau semuanya kalau 'all'). Entri lama
   // tanpa field `buku` dianggap 'minna'.
   const isAll = currentBunpouBook === 'all';
   const bookKeys = [...Object.keys(BOOKS).filter(k => !BOOKS[k].noBunpou), BUNPOU_TAMBAHAN.key];
@@ -139,7 +121,7 @@ function renderBunpou() {
   });
   temaOrder.sort((a, b) => (meta[a].bookIdx - meta[b].bookIdx) || 0);
 
-  // default buka/tutup: tab dengan sedikit tema -> terbuka semua; banyak tema -> tertutup
+  // default buka/tutup: pilihan dengan sedikit tema -> terbuka semua; banyak tema -> tertutup
   if (bpOpenFor !== currentBunpouBook) {
     bpOpen.clear();
     if (temaOrder.length <= 3) temaOrder.forEach(k => bpOpen.add(k));
@@ -186,7 +168,7 @@ function renderBunpou() {
       <div class="bp-list">${rows}</div>
     </section>`;
   });
-  html += `<div class="bp-empty" hidden>Tidak ada pola yang cocok. Coba kata kunci lain.</div>`;
+  html += `<div class="bp-empty" hidden>Tidak ada pola yang cocok. Coba kata kunci atau filter lain.</div>`;
   el.innerHTML = html;
   bpRefreshDone();
   filterBunpou();
@@ -225,15 +207,21 @@ function bpRefreshDone() {
   if (sm) sm.textContent = BP_GROUPS.length + ' kartu · ' + total + ' paham';
 }
 
-// ─── pencarian: cari di seluruh isi (pola, romaji, arti, catatan, contoh, nama tema/buku) ───
+// ─── pencarian + filter Status: cari di seluruh isi (pola, romaji, arti, catatan, contoh, nama tema/buku) ───
 function filterBunpou() {
   const inp = document.getElementById('bunpouSearchInput');
   const q = ((inp && inp.value) || '').trim().toLowerCase();
   const c = document.getElementById('bunpouContent');
   if (!c) return;
-  c.classList.toggle('bp-searching', !!q);
+  const status = bunpouFilter && bunpouFilter.state.status ? bunpouFilter.state.status : new Set();
+  const byStatus = status.size === 1;
+  c.classList.toggle('bp-searching', !!q || byStatus);
   const terms = q.split(/\s+/).filter(Boolean);
-  BP_GROUPS.forEach(g => { g.hidden = !!q && !(g.search.includes(q) || terms.every(t => g.search.includes(t))); });
+  BP_GROUPS.forEach(g => {
+    let ok = !q || g.search.includes(q) || terms.every(t => g.search.includes(t));
+    if (ok && byStatus && status.has('sudah') !== bpDone.has(g.id)) ok = false;
+    g.hidden = !ok;
+  });
   c.querySelectorAll('.bp-row').forEach(r => { r.hidden = BP_GROUPS[r.dataset.i].hidden; });
   let any = false;
   c.querySelectorAll('.bp-tema').forEach(s => {

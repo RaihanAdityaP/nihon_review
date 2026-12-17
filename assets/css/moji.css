@@ -1,0 +1,13 @@
+/* moji.css — NihonReview · tabel Hiragana / Katakana */
+.mj-sec{margin:1.4rem 0 .6rem;font-family:var(--font-mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text2)}
+.mj-chart .mj-sec:first-child{margin-top:.4rem}
+.mj-row{display:grid;grid-template-columns:1.5rem repeat(5,minmax(0,1fr));gap:.4rem;margin-bottom:.4rem}
+.mj-rl{display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:.62rem;color:var(--text3)}
+.mj-cell{min-height:64px;border:1px solid var(--border);background:var(--bg2);border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;padding:.3rem .1rem;color:var(--text);font-family:var(--font-body);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mj-cell:hover,.mj-cell:active{border-color:var(--accent);background:var(--bg3)}
+.mj-k{font-family:var(--font-display);font-weight:700;font-size:1.6rem;line-height:1.2}
+.mj-cell.l2 .mj-k{font-size:1.25rem}
+.mj-cell.l3 .mj-k{font-size:.95rem}
+.mj-r{font-family:var(--font-mono);font-size:.62rem;color:var(--text3)}
+.mj-gh{margin:.9rem 0 .45rem;font-size:.82rem;font-weight:700;color:var(--text2)}
+.mj-flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:.4rem;margin-bottom:.4rem}

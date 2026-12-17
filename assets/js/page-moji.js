@@ -1,10 +1,8 @@
-// page-moji.js — bagian dari NihonReview (dipecah dari app.js)
+// page-moji.js — bagian dari NihonReview
 // ─────────────────────────────────────────────────────
-// KANJI — halaman sendiri (dipisah dari pencarian terpadu Materi)
-// ─────────────────────────────────────────────────────
-// ─────────────────────────────────────────────────────
-// MOJI — halaman sendiri (Hiragana / Katakana / Kanji digabung jadi satu,
-// dipisah lewat tab, dipisahkan dari pencarian terpadu Materi).
+// MOJI — halaman sendiri (Hiragana / Katakana / Kanji dalam satu halaman, dipisah lewat tab).
+// Hiragana & Katakana tampil sebagai TABEL kana (baris a-i-u-e-o); kalau sedang mencari,
+// atau di tab Kanji, tampil sebagai daftar seperti biasa.
 // ─────────────────────────────────────────────────────
 const MOJI_TABS = [
   { key: 'hiragana', label: 'Hiragana' },
@@ -45,6 +43,51 @@ function mojiGoPage(p) {
   document.getElementById('mojiResults').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function mojiToggleJump(el, totalPages) { pagerToggleJump(el, totalPages, 'mojiGoPage', 'renderMojiResults'); }
+
+// ─── TABEL KANA ───
+// Kelompok data (H / K di data.js) dipetakan ke bagian tabel lewat namanya.
+const MOJI_SECTIONS = [
+  { label: 'Dasar · Gojuuon',        grid: true,  test: g => /^(Vokal Dasar|Baris )/.test(g) },
+  { label: 'Dakuten & Handakuten',      grid: true,  test: g => /^(Dakuten|Handakuten)/.test(g) },
+  { label: 'Kombinasi · Youon',       grid: true,  test: g => /^Combo/.test(g) },
+  { label: 'Lainnya',                   grid: false, test: () => true }
+];
+function mojiRowLabel(g) {
+  if (/^Vokal Dasar/.test(g)) return 'A';
+  const m = g.match(/^(?:Baris|Dakuten|Handakuten|Combo)\s+(.+)$/);
+  return m ? m[1].replace(/\s*\+\s*/, '·') : g;
+}
+// kolom ditentukan dari huruf vokal terakhir romaji: a i u e o ( "n" di tengah )
+function mojiCol(r) {
+  const ch = String(r || '').replace(/\*/g, '').slice(-1);
+  const v = { a: 0, i: 1, u: 2, e: 3, o: 4, n: 2 }[ch];
+  return v === undefined ? -1 : v;
+}
+function mojiCellHtml(w) {
+  const len = Math.min(3, [...w.kana].length);
+  return `<button type="button" class="mj-cell l${len}" data-i="${KAMUS_ALL.indexOf(w)}"><span class="mj-k">${w.kana}</span><span class="mj-r">${w.romaji}</span></button>`;
+}
+function mojiChartHtml(items) {
+  const byGroup = new Map();
+  items.forEach(w => { if (!byGroup.has(w.group)) byGroup.set(w.group, []); byGroup.get(w.group).push(w); });
+  const secs = MOJI_SECTIONS.map(s => ({ s, groups: [] }));
+  byGroup.forEach((list, g) => { secs.find(x => x.s.test(g)).groups.push([g, list]); });
+  let html = '';
+  secs.forEach(({ s, groups }) => {
+    if (!groups.length) return;
+    html += `<div class="mj-sec">${s.label}</div>`;
+    groups.forEach(([g, list]) => {
+      if (!s.grid) { html += `<div class="mj-gh">${g}</div><div class="mj-flow">${list.map(mojiCellHtml).join('')}</div>`; return; }
+      const cols = list.map(w => mojiCol(w.romaji));
+      const ok = cols.every(c => c >= 0) && new Set(cols).size === cols.length;
+      const cells = [null, null, null, null, null];
+      list.forEach((w, i) => { cells[ok ? cols[i] : i] = w; });
+      html += `<div class="mj-row"><div class="mj-rl">${mojiRowLabel(g)}</div>${cells.map(w => w ? mojiCellHtml(w) : '<div class="mj-empty"></div>').join('')}</div>`;
+    });
+  });
+  return html;
+}
+
 function renderMojiResults(resetPage) {
   buildKamusIndex();
   if (resetPage) mojiPage = 1;
@@ -56,12 +99,9 @@ function renderMojiResults(resetPage) {
     if (mojiActiveTab === 'kanji' && mojiFilter && mojiFilter.any('src') && !mojiFilter.has('src', w.sumber)) return false;
     if (!q) return true;
     return (w.kana || '').toLowerCase().includes(q) || (w.kanji || '').includes(q) || (w.arti || '').toLowerCase().includes(q) || (w.group || '').toLowerCase().includes(q) ||
+      (w.romaji || '').toLowerCase().includes(q) ||
       (w.onyomi || []).some(x => x.includes(q)) || (w.kunyomi || []).some(x => x.includes(q));
   });
-  const totalPages = Math.max(1, Math.ceil(filtered.length / MOJI_PAGE_SIZE));
-  if (mojiPage > totalPages) mojiPage = totalPages;
-  const start = (mojiPage - 1) * MOJI_PAGE_SIZE;
-  const pageItems = filtered.slice(start, start + MOJI_PAGE_SIZE);
   mojiLastCount = filtered.length;
   if (mojiFilter) mojiFilter.refreshCount();
 
@@ -70,6 +110,20 @@ function renderMojiResults(resetPage) {
   const el = document.getElementById('mojiResults');
   if (!el) return;
   if (!filtered.length) { el.innerHTML = `<div class="kamus-empty">Gak ketemu. Coba kata kunci lain.</div>`; return; }
-  el.innerHTML = kamusItemsHtml(pageItems) + pagerHtml(mojiPage, totalPages, 'mojiGoPage', 'mojiToggleJump');
+
+  // Hiragana / Katakana tanpa pencarian -> tabel kana
+  if (mojiActiveTab !== 'kanji' && !q) {
+    el.innerHTML = `<div class="mj-chart">${mojiChartHtml(filtered)}</div>`;
+    el.querySelectorAll('.mj-cell').forEach(c => { c.onclick = () => openKamusSheet(KAMUS_ALL[parseInt(c.dataset.i)]); });
+    return;
+  }
+
+  // selain itu: daftar (Kanji berhalaman, hasil cari kana tanpa halaman karena jumlahnya kecil)
+  const paged = mojiActiveTab === 'kanji';
+  const totalPages = paged ? Math.max(1, Math.ceil(filtered.length / MOJI_PAGE_SIZE)) : 1;
+  if (mojiPage > totalPages) mojiPage = totalPages;
+  const start = paged ? (mojiPage - 1) * MOJI_PAGE_SIZE : 0;
+  const pageItems = paged ? filtered.slice(start, start + MOJI_PAGE_SIZE) : filtered;
+  el.innerHTML = kamusItemsHtml(pageItems) + (paged ? pagerHtml(mojiPage, totalPages, 'mojiGoPage', 'mojiToggleJump') : '');
   bindKamusItemClicks(el);
 }
