@@ -63,11 +63,30 @@ function resolveBunpouItems(group) {
 function bpEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
 function bpStrip(s) { return String(s == null ? '' : s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '); }
 
-// "〜らしい — Katanya／Sepertinya ~ (...)" -> head "〜らしい", sub "Katanya／Sepertinya ~ (...)"
+// Dua format judul:
+//  1) "〜らしい — Katanya／Sepertinya ~ (...)"        -> head "〜らしい", sub "Katanya／Sepertinya ~ (...)"
+//  2) "〜じん (Menyatakan & menanyakan ...)"       -> head "〜じん", sub "Menyatakan & menanyakan ..."
 function bpSplitTitle(j) {
-  j = String(j || '');
+  j = String(j || '').trim();
   const k = j.indexOf(' — ');
-  return k > -1 ? { head: j.slice(0, k).trim(), sub: j.slice(k + 3).trim() } : { head: j.trim(), sub: '' };
+  if (k > -1) return { head: j.slice(0, k).trim(), sub: j.slice(k + 3).trim() };
+  const last = j.slice(-1);
+  if (last === ')' || last === '）') {
+    let d = 0;
+    for (let i = j.length - 1; i >= 0; i--) {
+      const c = j[i];
+      if (c === ')' || c === '）') d++;
+      else if (c === '(' || c === '（') {
+        d--;
+        if (d === 0) {
+          const head = j.slice(0, i).trim();
+          if (head) return { head, sub: j.slice(i + 1, -1).trim() };
+          break;
+        }
+      }
+    }
+  }
+  return { head: j, sub: '' };
 }
 // label singkat untuk chip pola
 function bpPolaShort(it, n) {
