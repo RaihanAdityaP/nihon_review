@@ -1,0 +1,37 @@
+/* tilefilter.css — NihonReview · filter ala halaman Materi (kotak kategori + lembar pilihan + chip) */
+.tf-bar{margin:.2rem 0 .9rem;display:flex;flex-direction:column;gap:.55rem}
+.tf-6{display:grid;grid-template-columns:repeat(var(--tf-cols,3),minmax(0,1fr));gap:.45rem}
+.tf-open{position:relative;display:flex;flex-direction:column;align-items:center;gap:.15rem;text-align:center;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:14px;padding:.65rem .3rem;cursor:pointer;font:inherit;min-width:0;-webkit-tap-highlight-color:transparent}
+.tf-open:hover,.tf-open.has{border-color:var(--accent)}
+.tf-open-i{font-family:var(--font-display);font-size:1.5rem;line-height:1;color:var(--accent)}
+.tf-open b{font-size:.82rem}
+.tf-open small{font-family:var(--font-mono);font-size:.62rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tf-badge{position:absolute;top:.3rem;right:.4rem;min-width:1.15rem;height:1.15rem;border-radius:999px;background:var(--accent);color:#fff;font-size:.66rem;display:flex;align-items:center;justify-content:center;padding:0 .3rem}
+.tf-sel{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center}
+.tf-chip{border:1.5px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:.3rem .75rem;font:inherit;font-size:.8rem;cursor:pointer;max-width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf-clear{border:0;background:transparent;color:var(--text3);font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer;padding:.3rem .4rem}
+
+.tf-sheet{position:fixed;inset:0;z-index:2000;display:none;background:rgba(0,0,0,.5);align-items:flex-end;justify-content:center}
+.tf-sheet.show{display:flex}
+.tf-panel{width:100%;max-width:680px;height:88vh;max-height:88vh;display:flex;flex-direction:column;background:var(--bg,#fff);color:var(--text);border:1px solid var(--border);border-radius:20px 20px 0 0;overflow:hidden}
+@media(min-width:700px){.tf-sheet{align-items:center}.tf-panel{height:auto;max-height:86vh;border-radius:20px}}
+.tf-head{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1rem .4rem}
+.tf-head b{font-size:1.05rem}
+.tf-x{border:0;background:var(--bg2);color:var(--text);width:2.1rem;height:2.1rem;border-radius:50%;font-size:1rem;cursor:pointer}
+.tf-tools{padding:0 1rem .6rem}
+.tf-q{width:100%;box-sizing:border-box;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:.6rem 1rem;font:inherit;font-size:.9rem}
+.tf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;overflow-y:auto;padding:.2rem 1rem 1rem;flex:1;align-content:start}
+.tf-sec{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;font-family:var(--font-mono);font-size:.7rem;color:var(--text3);margin-top:.5rem;letter-spacing:.04em}
+.tf-sec button{flex:none;border:1px solid var(--border);background:transparent;color:var(--text2);font:inherit;font-size:.68rem;border-radius:999px;padding:.15rem .6rem;cursor:pointer}
+.tf-sec button.pri{border-color:var(--accent);color:var(--accent)}
+.tf-tile{display:flex;align-items:center;gap:.6rem;text-align:left;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:12px;padding:.6rem .7rem;cursor:pointer;min-width:0;font:inherit}
+.tf-tile.on{border-color:var(--accent);color:var(--accent)}
+.tf-ic{flex:none;width:1.9rem;height:1.9rem;border-radius:9px;background:var(--bg3);color:var(--text2);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:.95rem;font-weight:700;line-height:1}
+.tf-tile.on .tf-ic{background:var(--accent);color:#fff}
+.tf-tn{display:flex;flex-direction:column;min-width:0}
+.tf-tn b{font-size:.84rem;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.tf-tn small{font-family:var(--font-mono);font-size:.68rem;color:var(--text3)}
+.tf-empty{grid-column:1/-1;text-align:center;color:var(--text3);padding:2rem 0;font-size:.9rem}
+.tf-foot{display:flex;gap:.6rem;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+.tf-foot button{flex:1;border-radius:999px;padding:.7rem;font:inherit;font-size:.9rem;cursor:pointer;border:1.5px solid var(--border);background:transparent;color:var(--text)}
+.tf-foot .tf-ok{flex:2;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}

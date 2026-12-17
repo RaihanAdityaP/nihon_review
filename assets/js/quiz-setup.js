@@ -1,14 +1,31 @@
 // quiz-setup.js — NihonReview · Quiz: tampilan pengaturan v2
-// Ringkasan materi + preset cepat + lembar "Pilih materi" (memakai grid kategori yang sudah ada di catpicker.js).
+// Tiga kotak materi (Moji / Kotoba / Bunpou) ala halaman Materi -> tiap kotak membuka lembar kategori
+// (grid kategori yang sudah ada di catpicker.js, difilter ke satu kelompok).
 // Logika quiz sendiri tetap di page-quiz.js.
 // ─────────────────────────────────────────────────────
 
+const QS_GROUP_META = {
+  moji:   { icon: '文', title: 'Moji' },
+  kotoba: { icon: '語', title: 'Kotoba' },
+  bunpou: { icon: '法', title: 'Bunpou' }
+};
 let qsPushed = false;
 
 function qsSheetEl() { return document.getElementById('qSheet'); }
 
-function openQSheet() {
+// kelompok (data-g) ditandai ulang tiap grid dirender ulang
+function qsTagGroups() {
+  const present = QGROUP_ORDER.filter(G => QCATS.some(c => catGroup(c).g === G.key));
+  document.querySelectorAll('#qog > .qgrp').forEach((el, i) => { if (present[i]) el.dataset.g = present[i].key; });
+}
+
+function openQSheet(only) {
   const s = qsSheetEl(); if (!s) return;
+  qsTagGroups();
+  const qog = document.getElementById('qog');
+  if (only) qog.dataset.only = only; else delete qog.dataset.only;
+  const crumb = document.getElementById('qsSheetTitle');
+  if (crumb) crumb.textContent = only && QS_GROUP_META[only] ? 'Materi · ' + QS_GROUP_META[only].title : 'Pilih materi';
   s.classList.add('show'); s.setAttribute('aria-hidden', 'false');
   document.documentElement.classList.add('fs-lock');
   if (!qsPushed) { try { history.pushState({ qs: 1 }, ''); qsPushed = true; } catch (e) {} }
@@ -25,26 +42,35 @@ function closeQSheet() {
   refreshQSummary();
 }
 
-// preset cepat: moji / kotoba / bunpou menambah semua kategori di kelompok itu; "all" & "none" untuk semua
+// "all" / "none" untuk semua kategori sekaligus
 function qPreset(k) {
-  if (k === 'none') selAll(false);
-  else if (k === 'all') selAll(true);
-  else { QCATS.forEach(c => { if (catGroup(c).g === k) SC.add(c.id); }); initQSetup(); }
+  selAll(k === 'all');
   refreshQSummary();
 }
 
 function refreshQSummary() {
   const cnt = document.getElementById('qsCount');
   if (!cnt) return;
+  qsTagGroups();
   const sel = QCATS.filter(c => SC.has(c.id));
   const n = sel.length ? getAllItems(SC).length : 0;
   cnt.textContent = sel.length ? sel.length + ' kategori · ' + n + ' item' : 'Belum dipilih';
+
+  // tiga kotak materi
+  const tiles = document.getElementById('qsTiles');
+  if (tiles) {
+    tiles.innerHTML = QGROUP_ORDER.filter(G => QCATS.some(c => catGroup(c).g === G.key)).map(G => {
+      const all = QCATS.filter(c => catGroup(c).g === G.key), on = all.filter(c => SC.has(c.id)).length, m = QS_GROUP_META[G.key] || { icon: '•', title: G.key };
+      return `<button type="button" class="tf-open${on ? ' has' : ''}" onclick="openQSheet('${G.key}')">${on ? `<span class="tf-badge">${on}</span>` : ''}<span class="tf-open-i">${m.icon}</span><b>${m.title}</b><small>${on} / ${all.length} dipilih</small></button>`;
+    }).join('');
+  }
+
   const MAXC = 5;
   const ch = document.getElementById('qsChips');
   if (ch) {
     ch.innerHTML = sel.length
       ? sel.slice(0, MAXC).map(c => `<span class="qs-chip">${c.label}</span>`).join('') + (sel.length > MAXC ? `<span class="qs-chip more">+${sel.length - MAXC} lagi</span>` : '')
-      : '<span class="qs-empty">Belum ada materi. Pakai preset di bawah atau ketuk "Pilih materi".</span>';
+      : '<span class="qs-empty">Belum ada materi. Ketuk salah satu kotak di atas.</span>';
   }
   const sum = document.getElementById('qsSum');
   if (sum) {

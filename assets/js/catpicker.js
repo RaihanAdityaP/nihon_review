@@ -1,9 +1,9 @@
 // catpicker.js — bagian dari NihonReview (dipecah dari app.js)
-// ─────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 // PENGELOMPOKAN KATEGORI: Moji / Kotoba / Bunpou
 // Dipakai bareng oleh Quiz, Latihan AI, dan Chatbot. Nambah kategori baru
 // di QCATS_STATIC cukup lewat field `t` — grup-nya otomatis ngikut di sini.
-// ─────────────────────────────────────────────────────
+// ──────────────────────────────────────────────────────────
 const QGROUP_ORDER = [
   { key: 'moji',   label: '文字 · Moji',   hint: 'Huruf: kana & kanji' },
   { key: 'kotoba', label: '語彙 · Kotoba', hint: 'Kosakata' },
@@ -18,6 +18,7 @@ function catGroup(c) {
   if (c.t === 'buku') {
     if (c.id.startsWith('buku-irodori-')) return { g: 'kotoba', sub: 'Kyoukasho — Irodori' };
     if (c.id.startsWith('buku-a2-'))      return { g: 'kotoba', sub: 'Kyoukasho — Irodori A2' };
+    if (c.id.startsWith('buku-ssw-'))     return { g: 'kotoba', sub: 'Kyoukasho — SSW Kensetsu' };
     return { g: 'kotoba', sub: 'Kyoukasho — Buku Modul' };
   }
   if (c.t === 'counter' || c.t === 'sifat' || c.t === 'kerja') return { g: 'kotoba', sub: 'Kata Bilangan, Sifat & Kerja' };
@@ -52,7 +53,7 @@ function renderCatGrid(cats, selSet, handler) {
         </div>
       </div>`).join('');
     return `
-    <div class="qgrp">
+    <div class="qgrp" data-g="${G.key}">
       <div class="qgrp-h"><b>${G.label}</b><small>${G.hint}</small><span>${allInGroup.length}</span>${bulkBtn('grp', allInGroup)}</div>
       ${subsHtml}
     </div>`;
