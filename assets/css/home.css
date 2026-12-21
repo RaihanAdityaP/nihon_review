@@ -9,6 +9,14 @@
 .upd-title{margin:0 0 .5rem;font-size:1.05rem;line-height:1.45;color:var(--text)}
 .upd-list{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.35rem;font-size:.9rem;line-height:1.65;color:var(--text2)}
 .upd-cur{font-family:var(--font-mono);font-size:.74rem;color:var(--accent)}
+
+/* tombol menuju fitur */
+.upd-links{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.85rem}
+.upd-go{display:inline-flex;align-items:center;gap:.4rem;min-height:40px;padding:0 1rem;border-radius:999px;border:1.5px solid var(--border);background:transparent;color:var(--text);font:inherit;font-size:.85rem;text-decoration:none;cursor:pointer}
+.upd-go:hover{border-color:var(--accent);color:var(--accent)}
+.upd-go.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.upd-go.pri:hover{opacity:.9;color:#fff}
+
 .upd-hist{margin-top:.3rem}
 .upd-hist summary{cursor:pointer;list-style:none;font-family:var(--font-mono);font-size:.8rem;color:var(--text2);padding:.5rem 0 .8rem}
 .upd-hist summary::-webkit-details-marker{display:none}
