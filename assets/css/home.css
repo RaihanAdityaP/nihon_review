@@ -1,0 +1,17 @@
+/* home.css — kartu "Update terbaru" di Home */
+.upd{border:1px solid var(--border);background:var(--bg2);border-radius:16px;padding:1rem 1.1rem;margin-bottom:.7rem}
+.upd-new{border-color:var(--accent)}
+.upd-top{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-bottom:.5rem}
+.upd-v{font-family:var(--font-mono);font-weight:700;font-size:.78rem;background:var(--accent);color:#fff;border-radius:999px;padding:.15rem .7rem}
+.upd-now{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.08em;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:.1rem .5rem}
+.upd-tag{font-family:var(--font-mono);font-size:.68rem;color:var(--text2);background:var(--bg4);border-radius:999px;padding:.12rem .6rem}
+.upd-date{margin-left:auto;font-family:var(--font-mono);font-size:.68rem;color:var(--text3)}
+.upd-title{margin:0 0 .5rem;font-size:1.05rem;line-height:1.45;color:var(--text)}
+.upd-list{margin:0;padding-left:1.1rem;display:flex;flex-direction:column;gap:.35rem;font-size:.9rem;line-height:1.65;color:var(--text2)}
+.upd-cur{font-family:var(--font-mono);font-size:.74rem;color:var(--accent)}
+.upd-hist{margin-top:.3rem}
+.upd-hist summary{cursor:pointer;list-style:none;font-family:var(--font-mono);font-size:.8rem;color:var(--text2);padding:.5rem 0 .8rem}
+.upd-hist summary::-webkit-details-marker{display:none}
+.upd-hist summary::before{content:'▸ ';color:var(--accent)}
+.upd-hist[open] summary::before{content:'▾ '}
+.upd-hist summary small{margin-left:.3rem;font-size:.68rem;color:var(--text3)}
