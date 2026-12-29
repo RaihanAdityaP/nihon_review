@@ -9,6 +9,33 @@
  */
 var NR_CHANGELOG = [
   {
+    v: '1.2.0', date: '2026-12-29', tag: 'ui',
+    title: { id: 'Revamp halaman Kensetsu', ja: '建設ページをリニューアル', en: 'Kensetsu page revamp' },
+    items: {
+      id: [
+        'Filter ala Materi: kotak Ujian, Bab, Status, dan Cari di menggantikan tombol Filter.',
+        'Daftar bab jadi akordeon, lengkap dengan penanda selesai dan hitungan progres per bab.',
+        'Mode baca baru \"Per kalimat\": kalimat Jepang dipasangkan dengan artinya di bawahnya. Kalau terjemahan belum bisa dipisah, tiap kalimat punya tombol \"Arti kalimat ini\" (AI).',
+        'Tombol \"Selesai · lanjut\" di akhir halaman, dan tombol Tanya AI kini melayang di beranda.'
+      ],
+      ja: [
+        '教材ページと同じフィルター：ボタンの代わりに「試験」「章」「状態」「検索範囲」のボックスを追加。',
+        '章の一覧をアコーディオンにし、読了マークと章ごとの進捗を表示。',
+        '新しい読み方「文ごと」：日本語の各文のすぐ下にその意味を表示。訳を分けられない段落は、各文の「この文の意味」ボタン（AI）で確認できます。',
+        'ページ末尾の「読了・次へ」ボタンと、ホームに浮かぶAI質問ボタンを追加。'
+      ],
+      en: [
+        'Materi-style filters: Exam, Chapter, Status, and Search-in boxes replace the Filter button.',
+        'The chapter list is now an accordion with done marks and per-chapter progress.',
+        'New reading mode \"Per sentence\": each Japanese sentence is paired with its meaning right below it. Where a translation cannot be split, each sentence has a \"Meaning of this sentence\" (AI) button.',
+        'A \"Done · next\" button at the end of each page, and a floating Ask AI button on the home view.'
+      ]
+    },
+    links: [
+      { to: 'kensetsu/', label: { id: 'Buka Kensetsu', ja: '建設を開く', en: 'Open Kensetsu' } }
+    ]
+  },
+  {
     v: '1.1.0', date: '2026-12-21', tag: 'fitur',
     title: { id: 'Pilihan bahasa & riwayat update', ja: '言語選択とアップデート履歴', en: 'Language switcher & update history' },
     items: {

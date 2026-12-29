@@ -1,9 +1,14 @@
 /* gaya lembar pemisah (Pembuka / Doboku / Kenchiku / Lifeline) disuntik di sini supaya style.css tidak perlu diubah */
-(function () { if (document.getElementById('ks-div-css')) return; const st = document.createElement('style'); st.id = 'ks-div-css'; st.textContent = '.ks-grp{display:flex;flex-direction:column;gap:.15rem;margin:1.6rem 0 .4rem;padding:.7rem .9rem;border-left:4px solid var(--accent,#c0392b);border-radius:6px;background:var(--bg2,rgba(127,127,127,.12))}.ks-grp b{font-family:var(--font-display);font-size:1.15rem}.ks-grp span{font-size:.82rem;opacity:.75}.ks-divpage{display:flex;align-items:center;justify-content:center;min-height:55vh}.ks-div{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:2rem 1rem}.ks-div-l{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:.12em;color:var(--text)}.ks-div-l::before,.ks-div-l::after{content:\'◆\';font-size:.8rem;color:var(--accent);margin:0 .9rem;vertical-align:middle}.ks-div-s{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.3em;color:var(--text3);font-weight:400}.ks-fnav{display:flex;flex-wrap:wrap;gap:.45rem;margin:.2rem 0 1.1rem}.ks-fchip{display:inline-flex;align-items:baseline;gap:.45rem;max-width:100%;border:1.5px solid var(--border);background:var(--bg2);color:var(--text);border-radius:999px;padding:.55rem 1rem;font-family:var(--font-mono);font-size:.84rem;cursor:pointer}.ks-fchip small{font-size:.68rem;color:var(--text3)}.ks-fchip:hover{border-color:var(--accent);color:var(--accent)}.ks-ftag{display:inline-block;margin-left:.55rem;padding:.1rem .55rem;border:1px solid var(--accent);border-radius:999px;font-size:.62rem;letter-spacing:.08em;color:var(--accent);vertical-align:middle}.ks-grp{scroll-margin-top:1rem}.ks-grp small{font-family:var(--font-mono);font-size:.7rem;opacity:.6}.fs-card{min-width:0}.fs-chip{max-width:100%;white-space:normal;text-align:left;line-height:1.35;overflow-wrap:anywhere}.fs-sep{flex-basis:100%;padding:.55rem .5rem .1rem;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.16em;color:var(--text3);text-transform:uppercase}.fs-sep:first-child{padding-top:.1rem}'; document.head.appendChild(st); })();
+(function () { if (document.getElementById('ks-div-css')) return; const st = document.createElement('style'); st.id = 'ks-div-css'; st.textContent = '.ks-grp{display:flex;flex-direction:column;gap:.15rem;margin:1.6rem 0 .4rem;padding:.7rem .9rem;border-left:4px solid var(--accent,#c0392b);border-radius:6px;background:var(--bg2,rgba(127,127,127,.12))}.ks-grp b{font-family:var(--font-display);font-size:1.15rem}.ks-grp span{font-size:.82rem;opacity:.75}.ks-divpage{display:flex;align-items:center;justify-content:center;min-height:55vh}.ks-div{display:flex;flex-direction:column;align-items:center;gap:.6rem;text-align:center;padding:2rem 1rem}.ks-div-l{font-family:var(--font-display);font-size:2.2rem;font-weight:700;letter-spacing:.12em;color:var(--text)}.ks-div-l::before,.ks-div-l::after{content:\'◆\';font-size:.8rem;color:var(--accent);margin:0 .9rem;vertical-align:middle}.ks-div-s{font-family:var(--font-mono);font-size:.78rem;letter-spacing:.3em;color:var(--text3);font-weight:400}.ks-grp{scroll-margin-top:1rem}.ks-grp small{font-family:var(--font-mono);font-size:.7rem;opacity:.6}'; document.head.appendChild(st); })();
 // page-kensetsu.js — baca buku Kensetsu: daftar bab, pembaca, search, tap kata, rangkuman AI.
+// UI v2: filter ala Materi (kotak Ujian · Bab · Status · Cari di), daftar bab berupa akordeon dengan progres baca,
+// mode baca "Per kalimat" (kalimat Jepang dipasangkan dengan artinya), tombol Tanya AI melayang.
 // Data: KENSETSU (assets/kensetsu-data.js). Kamus: KAMUS_ALL (kamus-core.js). AI: callAI (ai-settings.js).
+// Komponen kotak filter (tilefilter.js + tilefilter.css) dimuat otomatis dari sini, jadi halaman HTML tidak perlu diubah.
 const KS_WORDS_KEY = 'nihongo_ks_words';   // hasil "Tanya AI" per kata, disimpan lokal
 const KS_SUM_KEY = 'nihongo_ks_sum';       // cache rangkuman AI
+const KS_SENT_KEY = 'nihongo_ks_sent';     // cache terjemahan AI per kalimat
+const KS_DONE_KEY = 'nihongo_ks_done';     // halaman yang sudah ditandai selesai dibaca {nomorHalaman: 1}
 let KS_JUMP = null;                        // index paragraf yang dilompati setelah buka sub-bab dari search
 let KS_LEX = null, KS_LEX_MAX = 2, KS_CACHE = null, KS_LOCAL = null;
 
@@ -51,6 +56,12 @@ function ksEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'
 function ksPlain(s) { return String(s).replace(/([\u4e00-\u9fff々]+)\{[^}]*\}/g, '$1'); }
 function ksLoad(key) { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { return {}; } }
 function ksSave(key, o) { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} }
+
+// ─── progres baca: halaman yang ditandai selesai ───
+let KS_DONE = null;
+function ksDone() { return KS_DONE || (KS_DONE = ksLoad(KS_DONE_KEY)); }
+function ksIsDone(n) { return !!ksDone()[n]; }
+function ksSetDone(n, on) { const d = ksDone(); if (on) d[n] = 1; else delete d[n]; ksSave(KS_DONE_KEY, d); }
 
 // ─── kamus: surface → entri, dibangun sekali dari KAMUS_ALL ───
 const KS_KANJI = /[\u4e00-\u9fff々]/, KS_KATA = /[\u30a1-\u30faー]/, KS_HIRA_ONLY = /^[\u3040-\u309fー]+$/;   // KS_KATA tanpa ・ (U+30FB)
@@ -156,32 +167,83 @@ function ksRender(raw) {
 // ruby saja, tanpa tap kata (dipakai di daftar isi — barisnya sudah berupa link; judul di halaman baca pakai ksRender)
 function ksRb(raw) { const { plain: t, ann } = ksParse(raw); return ksInner(t, 0, t.length, ann); }
 
-// ─── daftar isi (目次) ───
+// ─── daftar isi (目次): akordeon per bab dengan penanda selesai ───
 // kelompok (Pembuka / Doboku / Kenchiku / …) = bab yang sub-bab pertamanya diawali blok ['div', label, sub]
-function ksGrpHead(ch) { const fd = ch.field; if (!fd || fd.chapters[0] !== ch) return ''; return `<div class="ks-grp" id="ksF${fd.i}"><b>${ksEsc(fd.label)}</b>${fd.sub ? `<span>${ksEsc(fd.sub)}</span>` : ''}<small>${fd.chapters.length} bab</small></div>`; }
-function ksJumpField(i) { const e = document.getElementById('ksF' + i); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function ksGrpHead(ch) { const fd = ch.field; if (!fd || fd.chapters[0] !== ch) return ''; return `<div class="ks-grp" id="ksF${fd.i}" data-fd="${fd.i}"><b>${ksEsc(fd.label)}</b>${fd.sub ? `<span>${ksEsc(fd.sub)}</span>` : ''}<small>${fd.chapters.length} bab</small></div>`; }
 const ksChNum = n => n > 10 ? Math.floor(n / 10) : n;
 // id buku bidang lain berawalan T (Kenchiku) / L (Lifeline): T5.1.1 = 5.1.1 di buku Kenchiku supaya tidak bentrok dengan id buku utama; di daftar isi awalan T disembunyikan
 const ksIdLb = id => /^[TL]\d+$/.test(id) ? '·' : id.replace(/^[TL](?=\d)/, '');
+const KS_OPEN = new Set();   // bab yang sedang terbuka
+let KS_OPEN_INIT = false;
+function ksSecsOf(ch) { return KS_SECS.filter(x => x.ch === ch && !x.nohead); }
+function ksTocRow(s) {
+  const depth = Math.min(4, s.id.split('.').length);
+  return `<a class="ks2-row ks2-d${depth}" href="#p${s.startPage}" data-id="${ksEsc(s.id)}" data-p="${s.startPage}"><span class="ks2-n">${ksIdLb(s.id)}</span><span class="ks2-t"><span class="ks2-tt">${ksRb(s.t)}</span><small>hal. ${ksPgLb(s.startPage)}</small></span><span class="ks2-tick">✓</span></a>`;
+}
 function ksList() {
   const el = document.getElementById('ksList');
-  const nav = KS_FIELDS.length > 1 ? '<nav class="ks-fnav" aria-label="Bidang">' + KS_FIELDS.map(fd => `<button class="ks-fchip" onclick="ksJumpField(${fd.i})">${ksEsc(fd.label)}<small>${fd.chapters.length} bab</small></button>`).join('') + '</nav>' : '';
-  el.innerHTML = '<div class="ks-toc"><div id="ksResume">' + ksResumeHtml() + '</div>' + nav + KENSETSU.chapters.map(ch => ksGrpHead(ch) + `
-    <section class="ks-ch">
-      <div class="ks-ch-head">
-        <div class="ks-ch-no">${ksChNo(ch.n)}${KS_FIELDS.length > 1 ? `<span class="ks-ftag">${ksEsc(ch.field.label)}</span>` : ''}</div>
-        <div class="ks-ch-t">${ksRb(ch.title)}</div>
-        <button class="ks-btn ks-btn-sm" onclick="ksSummarizeChapter(${ch.n})">✦ Rangkum bab</button>
+  if (!KS_OPEN_INIT) {
+    const o = ksLastGet(), pg = o && KS_PAGE[o.n], it = pg && pg.items && pg.items[0];
+    KS_OPEN.add(String(it && it.sec ? it.sec.ch.n : KENSETSU.chapters[0].n));
+    KS_OPEN_INIT = true;
+  }
+  el.innerHTML = '<div class="ks-toc"><div id="ksResume">' + ksResumeHtml() + '</div><div class="ks2-stat" id="ksStat"></div>' + KENSETSU.chapters.map(ch => {
+    const open = KS_OPEN.has(String(ch.n));
+    return ksGrpHead(ch) + `
+    <section class="ks2-ch${open ? ' open' : ''}" data-ch="${ch.n}" data-field="${ch.field.i}">
+      <button type="button" class="ks2-chh" aria-expanded="${open}" onclick="ksToggleCh(this)">
+        <span class="ks2-chn">${ch.n >= 90 ? '付' : ksChNum(ch.n)}</span>
+        <span class="ks2-cht"><span class="ks2-chj">${ksRb(ch.title)}</span><small>${ksChNo(ch.n)}${KS_FIELDS.length > 1 ? ' · ' + ksEsc(ch.field.label) : ''} · <span class="ks2-chc"></span></small></span>
+        <span class="ks2-arrow">▸</span>
+      </button>
+      <div class="ks2-chb">
+        <div class="ks2-chtools"><button type="button" class="ks-btn ks-btn-sm" onclick="ksSummarizeChapter(${ch.n})">✦ Rangkum bab</button></div>
+        <div class="ks-sum" id="ksChSum${ch.n}" hidden></div>
+        ${ksSecsOf(ch).map(ksTocRow).join('')}
       </div>
-      <div class="ks-sum" id="ksChSum${ch.n}" hidden></div>
-      ${KS_SECS.filter(x => x.ch === ch && !x.nohead).map(s => `
-        <a class="ks-row ks-d${s.id.split('.').length}" href="#p${s.startPage}">
-          <span class="ks-row-n">${ksIdLb(s.id)}</span>
-          <span class="ks-row-t">${ksRb(s.t)}</span>
-          <span class="ks-row-dots"></span>
-          <span class="ks-row-p">${ksPgLb(s.startPage)}</span>
-        </a>`).join('')}
-    </section>`).join('') + '</div>';
+    </section>`;
+  }).join('') + '<div class="ks-empty" id="ksTocEmpty" hidden>Tidak ada bagian yang cocok dengan filter.</div></div>';
+  ksTocRefresh();
+}
+function ksToggleCh(btn) {
+  const s = btn.parentElement, open = s.classList.toggle('open');
+  btn.setAttribute('aria-expanded', open);
+  if (open) KS_OPEN.add(s.dataset.ch); else KS_OPEN.delete(s.dataset.ch);
+}
+// perbarui tanda selesai, hitungan per bab, dan baris "sedang dibaca"
+function ksTocRefresh() {
+  const list = document.getElementById('ksList'); if (!list) return;
+  const o = ksLastGet(), curSec = o && KS_PAGE[o.n] && KS_PAGE[o.n].items && KS_PAGE[o.n].items[0] ? KS_PAGE[o.n].items[0].sec.id : null;
+  let total = 0, done = 0;
+  list.querySelectorAll('.ks2-ch').forEach(sec => {
+    const rows = sec.querySelectorAll('.ks2-row'); let d = 0;
+    rows.forEach(r => {
+      const ok = ksIsDone(+r.dataset.p); r.classList.toggle('done', ok); r.classList.toggle('cur', !ok && r.dataset.id === curSec); if (ok) d++;
+    });
+    total += rows.length; done += d;
+    const c = sec.querySelector('.ks2-chc'); if (c) c.textContent = d + ' / ' + rows.length + ' selesai';
+  });
+  const st = document.getElementById('ksStat'); if (st) st.innerHTML = `<span>${total} BAGIAN</span><span>${done} SELESAI</span>`;
+  ksTocFilter();
+}
+// terapkan filter Ujian / Bab / Status ke daftar isi
+function ksTocFilter() {
+  const list = document.getElementById('ksList'); if (!list) return;
+  const f = ksFilterState(), active = f.field.length > 0 || f.ch.length > 0 || f.status.length === 1;
+  list.classList.toggle('ks2-filt', active);
+  const fdVis = {}; let any = false;
+  list.querySelectorAll('.ks2-ch').forEach(sec => {
+    const chOk = (!f.field.length || f.field.includes(sec.dataset.field)) && (!f.ch.length || f.ch.includes(sec.dataset.ch));
+    let has = false;
+    sec.querySelectorAll('.ks2-row').forEach(r => {
+      let ok = chOk;
+      if (ok && f.status.length === 1) ok = (f.status[0] === 'sudah') === r.classList.contains('done');
+      r.hidden = !ok; if (ok) has = true;
+    });
+    sec.hidden = !has; if (has) { fdVis[sec.dataset.field] = true; any = true; }
+  });
+  list.querySelectorAll('.ks-grp').forEach(g => { g.hidden = !fdVis[g.dataset.fd]; });
+  const em = document.getElementById('ksTocEmpty'); if (em) em.hidden = any;
 }
 
 // ─── preferensi baca: furigana, terjemahan semua, ukuran huruf ───
@@ -191,7 +253,7 @@ function ksApplyPrefs() {
   const furi = ksPref('furi', '1') !== '0', mode = ksMode(), fs = parseInt(ksPref('fs', '0')) || 0;
   ['ksRead', 'ksHome'].forEach(id => { const e = document.getElementById(id); if (e) e.classList.toggle('nofuri', !furi); });
   const body = document.getElementById('ksBody');
-  if (body) { body.classList.toggle('show-all', mode === 'dua'); body.classList.toggle('id-top', ksPref('idtop', '0') === '1'); body.classList.toggle('mode-id', mode === 'id'); }
+  if (body) { body.classList.toggle('show-all', mode === 'dua' || mode === 'kal'); body.classList.toggle('id-top', ksPref('idtop', '0') === '1'); body.classList.toggle('mode-id', mode === 'id'); body.classList.toggle('mode-kal', mode === 'kal'); }
   document.querySelectorAll('#ksSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode));
   const rd = document.getElementById('ksRead'); if (rd) rd.style.setProperty('--ks-fs', (1 + fs * 0.1).toFixed(2));
   const so = document.getElementById('ksSwOrder'), idTop = ksPref('idtop', '0') === '1'; if (so) so.setAttribute('aria-pressed', idTop);
@@ -200,9 +262,12 @@ function ksApplyPrefs() {
   if (sf) sf.setAttribute('aria-pressed', furi);
   if (fv) fv.textContent = Math.round((1 + fs * 0.1) * 100) + '%';
 }
-// mode bahasa: jp = Jepang saja · dua = Jepang + terjemahan di bawahnya · id = teks Jepang diganti terjemahan Indonesia
-function ksMode() { const m = ksPref('mode', ksPref('alltr', '0') === '1' ? 'dua' : 'jp'); return ['jp', 'dua', 'id'].includes(m) ? m : 'jp'; }
-function ksSetMode(m) { ksSetPref('mode', m); ksApplyPrefs(); }
+// mode bahasa: jp = Jepang saja · kal = Jepang dipasangkan per kalimat dengan artinya · dua = Jepang + terjemahan satu paragraf di bawahnya · id = teks Jepang diganti terjemahan Indonesia
+function ksMode() { const m = ksPref('mode', ksPref('alltr', '') === '1' ? 'dua' : 'kal'); return ['jp', 'kal', 'dua', 'id'].includes(m) ? m : 'kal'; }
+function ksSetMode(m) {
+  const prev = ksMode(); ksSetPref('mode', m); ksApplyPrefs();
+  if ((prev === 'kal') !== (m === 'kal')) ksRefreshTokens();   // susunan HTML berbeda: render ulang halaman (posisi scroll dijaga)
+}
 function ksTogglePref(k) { ksSetPref(k, ksPref(k, k === 'furi' ? '1' : '0') === '1' ? '0' : '1'); ksApplyPrefs(); }
 function ksStepFont(d) { ksSetPref('fs', Math.max(-2, Math.min(5, (parseInt(ksPref('fs', '0')) || 0) + d))); ksApplyPrefs(); }
 function ksToggleTools(e) {
@@ -214,6 +279,44 @@ document.addEventListener('click', e => { const p = document.getElementById('ksP
 
 // ─── pembaca (halaman buku) ───
 function ksPrevHasTr(sec, i) { for (let k = i - 1; k >= 0; k--) { const x = sec.b[k]; if (x[0] === 'pb') continue; return !!(x[2] && x[0] !== 'tbl'); } return false; }
+
+// ── mode "Per kalimat": pecah paragraf jadi kalimat; pasangkan dengan terjemahan bila jumlah kalimatnya sama ──
+function ksSplitJp(raw) { const m = String(raw).match(/[^。]*。[」』）)]*|[^。]+$/g); return m ? m.map(s => s.trim()).filter(Boolean) : [String(raw)]; }
+function ksSplitId(t) { return String(t).replace(/([.!?])\s+/g, '$1\u0001').split('\u0001').map(s => s.trim()).filter(Boolean); }
+let KS_SENT = null;
+function ksSentCache() { return KS_SENT || (KS_SENT = ksLoad(KS_SENT_KEY)); }
+function ksSentKey(plain) { return ksSumKey('s', plain); }
+function ksAiSent(raw) {
+  const plain = ksParse(raw).plain, key = ksSentKey(plain), c = ksSentCache()[key];
+  if (c) return `<div class="ks-kt ks-kt-ai"><small>AI</small>${ksEsc(c)}</div>`;
+  return `<button type="button" class="ks-ai-s" data-k="${ksEsc(key)}" data-t="${ksEsc(plain)}" onclick="ksAskSent(this)">✦ Arti kalimat ini</button>`;
+}
+function ksKalBlock(b, key) {
+  const jp = ksSplitJp(b[1]), id = typeof b[2] === 'string' && b[2] ? ksSplitId(b[2]) : [];
+  const aligned = id.length === jp.length && jp.length > 0;
+  const pair = (s, i) => `<div class="ks-kp"><span class="ks-kn${aligned ? '' : ' off'}">${i + 1}</span><div class="ks-kb"><div class="ks-kj">${ksRender(s)}</div>${aligned ? `<div class="ks-kt">${ksEsc(id[i])}</div>` : ksAiSent(s)}</div></div>`;
+  const par = aligned ? '' : (b[2] ? `<div class="ks-kpar"><small>TERJEMAHAN PARAGRAF</small>${ksEsc(b[2])}</div>` : '<div class="ks-kpar ks-kpar-empty">Belum diterjemahkan</div>');
+  return `<div class="ks-b ks-p ks-kal" id="${key}">${jp.map(pair).join('')}${par}</div>`;
+}
+async function ksAskSent(btn) {
+  const key = btn.dataset.k, txt = btn.dataset.t;
+  if (ksNeedAI()) { btn.insertAdjacentHTML('afterend', `<div class="ks-muted ks-kerr">${KS_NOKEY}</div>`); return; }
+  const old = btn.parentNode.querySelector('.ks-kerr'); if (old) old.remove();
+  btn.disabled = true; btn.textContent = 'Menerjemahkan…';
+  try {
+    let out = await ksCallAI([
+      { role: 'system', content: 'Terjemahkan satu kalimat bahasa Jepang (bidang konstruksi, SSW Kensetsu) ke bahasa Indonesia yang natural dan singkat. Balas HANYA terjemahannya, tanpa penjelasan tambahan.' },
+      { role: 'user', content: txt }
+    ]);
+    out = String(out).trim().replace(/^["「『]+|["」』]+$/g, '');
+    const c = ksSentCache(); c[key] = out; ksSave(KS_SENT_KEY, c);
+    btn.outerHTML = `<div class="ks-kt ks-kt-ai"><small>AI</small>${ksEsc(out)}</div>`;
+  } catch (err) {
+    btn.disabled = false; btn.textContent = '✦ Arti kalimat ini';
+    btn.insertAdjacentHTML('afterend', `<div class="ks-muted ks-kerr">Gagal: ${ksEsc(ksAiErr(err))}</div>`);
+  }
+}
+
 function ksBlock(b, key, cont) {
   const [type, jp, id] = b;
   if (type === 'tbl') {
@@ -225,6 +328,7 @@ function ksBlock(b, key, cont) {
   // elemen ke-3 blok 'f' = path gambar di bucket Supabase 'book-images' (atau URL penuh)
   if (type === 'f') return (id && window.NR ? `<img class="ks-img" loading="lazy" alt="" src="${ksEsc(NR.imgUrl(id))}">` : '') + `<div class="ks-fig"><span class="ks-fig-l">図</span>${ksRender(jp)}</div>`;
   if (cont && !id) return `<div class="ks-b ks-p ks-pc ks-cont" id="${key}"><div class="ks-jp">${ksRender(jp)}</div></div>`;
+  if ((type === 'p' || type === 'pc') && ksMode() === 'kal') return ksKalBlock(b, key);
   const tr = id ? `<div class="ks-tr">${ksEsc(id)}</div>` : `<div class="ks-tr ks-tr-empty">Belum diterjemahkan</div>`;
   return `<div class="ks-b ks-${type === 'pc' ? 'p ks-pc' : type}${id ? '' : ' ks-notr'}" id="${key}">
     <div class="ks-jp">${type === 'li' ? '<span class="ks-dot">・</span>' : ''}${ksRender(jp)}</div>
@@ -251,6 +355,7 @@ function ksReadPage(n) {
     if (it.head && !sc.nohead) h += `<h2 class="ks-h2${sc.id.split('.').length > 2 ? ' ks-h2-s' : ''}"><span class="ks-h2-n">${sc.id}</span><span class="ks-h2-t">${ksRender(sc.t)}</span></h2>`;
     return h + it.idx.map(i => ksBlock(sc.b[i], 'ksb_' + sc.id + '_' + i, sc.b[i][0] === 'pc' && ksPrevHasTr(sc, i))).join('');
   }).join('');
+  const isDone = ksIsDone(n);
   el.innerHTML = `
     <div class="ks-tools">
       <div class="ks-bar2">
@@ -261,7 +366,7 @@ function ksReadPage(n) {
       </div>
       <div class="ks-pop" id="ksPop" hidden>
         <div class="ks-pop-row"><span>Furigana</span><button class="ks-sw" id="ksSwFuri" aria-pressed="true" onclick="ksTogglePref('furi')"></button></div>
-        <div class="ks-pop-row ks-pop-col"><span>Bahasa bacaan</span><div class="ks-seg" id="ksSeg"><button data-m="jp" onclick="ksSetMode('jp')">日本語</button><button data-m="dua" onclick="ksSetMode('dua')">Dua-duanya</button><button data-m="id" onclick="ksSetMode('id')">Indonesia</button></div></div>
+        <div class="ks-pop-row ks-pop-col"><span>Bahasa bacaan</span><div class="ks-seg" id="ksSeg"><button data-m="jp" onclick="ksSetMode('jp')">日本語</button><button data-m="kal" onclick="ksSetMode('kal')">Per kalimat</button><button data-m="dua" onclick="ksSetMode('dua')">Dua-duanya</button><button data-m="id" onclick="ksSetMode('id')">Indonesia</button></div></div>
         <div class="ks-pop-row"><span>Terjemahan Indonesia: <b id="ksOrderVal">di bawah</b> <small>(mode Dua-duanya)</small></span><button class="ks-sw" id="ksSwOrder" aria-pressed="false" onclick="ksTogglePref('idtop')"></button></div>
         <div class="ks-pop-row"><span>Ukuran huruf</span><span class="ks-step"><button onclick="ksStepFont(-1)" aria-label="Kecilkan">A−</button><b id="ksFsVal">100%</b><button onclick="ksStepFont(1)" aria-label="Besarkan">A+</button></span></div>
       </div>
@@ -272,6 +377,10 @@ function ksReadPage(n) {
       <div class="ks-body" id="ksBody">${content}</div>
       <div class="ks-folio">${n}</div>
     </article>
+    <div class="ks-donebar">
+      <button type="button" class="ks-done${isDone ? ' on' : ''}" id="ksDoneBtn" onclick="ksToggleDone()">${isDone ? '✓ Sudah dibaca' : 'Tandai sudah dibaca'}</button>
+      <button type="button" class="ks-next" onclick="ksDoneNext()">Selesai · lanjut →</button>
+    </div>
     <nav class="ks-nav">
       ${prev ? `<a class="ks-navcard" href="#p${prev.n}"><small>← Sebelumnya${!prev.app && !prev.div && !pg.app && prev.n !== n - 1 ? ` (${ksGapTxt(prev.n + 1, n - 1)})` : ''}</small><span>${prev.div ? ksEsc(ksPgName(prev)) : ksPgName(prev) + ' · ' + ksEsc(ksPageLabel(prev))}</span></a>` : '<span></span>'}
       ${next ? `<a class="ks-navcard ks-navcard-r" href="#p${next.n}"><small>${!next.app && !next.div && !pg.app && next.n !== n + 1 ? `(${ksGapTxt(n + 1, next.n - 1)}) ` : ''}Berikutnya →</small><span>${next.div ? ksEsc(ksPgName(next)) : ksPgName(next) + ' · ' + ksEsc(ksPageLabel(next))}</span></a>` : '<span></span>'}
@@ -301,6 +410,12 @@ function ksReadPage(n) {
   }
   if (!KS_KEEP) window.scrollTo(0, 0);
 }
+function ksToggleDone() {
+  if (!KS_CUR) return;
+  const on = !ksIsDone(KS_CUR); ksSetDone(KS_CUR, on);
+  const b = document.getElementById('ksDoneBtn'); if (b) { b.classList.toggle('on', on); b.textContent = on ? '✓ Sudah dibaca' : 'Tandai sudah dibaca'; }
+}
+function ksDoneNext() { if (!KS_CUR) return; ksSetDone(KS_CUR, true); const pg = KS_PAGE[KS_CUR], t = pg && KS_PAGES[pg.i + 1]; if (t) ksGoPage(t.n); else location.hash = ''; }
 function ksReadDivider(pg, prev, next, el) {
   const nm = p => ksEsc(ksPgName(p)) + (p.div ? '' : ' · ' + ksEsc(ksPageLabel(p)));
   el.innerHTML = `
@@ -322,7 +437,7 @@ function ksGoPage(n) { n = parseInt(n); if (KS_PAGE[n]) location.hash = '#p' + n
 function ksStep(d) { const pg = KS_PAGE[KS_CUR], t = pg && KS_PAGES[pg.i + d]; if (t) ksGoPage(t.n); }
 document.addEventListener('keydown', e => {
   if (!KS_CUR || document.getElementById('ksRead').hidden || /INPUT|TEXTAREA|SELECT/.test((e.target.tagName || ''))) return;
-  if (document.querySelector('.fs-overlay.show, .kamus-overlay.show')) return;
+  if (document.querySelector('.fs-overlay.show, .kamus-overlay.show, .tf-sheet.show')) return;
   if (e.key === 'ArrowRight') ksStep(1); else if (e.key === 'ArrowLeft') ksStep(-1);
 });
 
@@ -335,7 +450,7 @@ function ksRoute() {
   if (!m && show) history.replaceState(null, '', '#p' + n);   // tautan lama #1.5.1 → #p4
   document.getElementById('ksHome').hidden = show;
   document.getElementById('ksRead').hidden = !show;
-  if (show) ksReadPage(n); else { KS_CUR = 0; ksResumeRefresh(); ksSearch(); }
+  if (show) ksReadPage(n); else { KS_CUR = 0; ksResumeRefresh(); ksTocRefresh(); ksSearch(); }
 }
 function ksOpen(id, paraIdx) {
   const has = paraIdx !== undefined && paraIdx !== null;
@@ -344,21 +459,73 @@ function ksOpen(id, paraIdx) {
   if (location.hash === '#p' + n) ksRoute(); else location.hash = '#p' + n;
 }
 
-// ─── search: jp (tanpa furigana) + terjemahan + judul sub-bab, dengan filter (komponen filter-sheet) ───
-let KS_SEARCH_T = null, KS_FS = null;
+// ─── filter ala Materi: kotak Ujian · Bab · Status · Cari di (komponen tilefilter.js) ───
+let KS_TF = null, KS_SEARCH_T = null;
 const KS_TYPE_LABEL = { p: 'Paragraf', h: 'Judul kecil', li: 'Butir', f: 'Keterangan gambar' };
-function ksFilterState() { return KS_FS ? KS_FS.getState() : { where: [], field: [], ch: [], types: [] }; }
+const KS_FS = { open() { if (KS_TF) KS_TF.open('cari'); } };   // tombol Filter lama (disembunyikan) tetap aman kalau terpanggil
+function ksFilterState() {
+  const g = id => (KS_TF ? [...KS_TF.get(id)] : []);
+  const cari = g('cari');
+  return {
+    field: g('ujian'), ch: g('bab'), status: g('status'),
+    where: cari.filter(k => k.startsWith('w:')).map(k => k.slice(2)),
+    types: cari.filter(k => k.startsWith('t:')).map(k => k.slice(2))
+  };
+}
+function ksLoadTF(cb) {
+  if (typeof createTileFilter === 'function') { cb(); return; }
+  const root = window.NIHON_ROOT || '../';
+  const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = root + 'assets/css/tilefilter.css?v=202612171900'; document.head.appendChild(lk);
+  const sc = document.createElement('script'); sc.src = root + 'assets/js/tilefilter.js?v=202612171900'; sc.onload = cb; sc.onerror = () => {}; document.head.appendChild(sc);
+}
+function ksInitTiles() {
+  if (typeof createTileFilter !== 'function' || KS_TF) return;
+  const mount = document.getElementById('ksTiles'); if (!mount) return;
+  const chItems = fd => fd.chapters.map(c => ({ key: String(c.n), name: ksChNo(c.n) + ' ' + ksPlain(c.title), icon: c.n >= 90 ? '付' : String(ksChNum(c.n)), sub: ksSecsOf(c).length + ' bagian' }));
+  KS_TF = createTileFilter({
+    mount, cols: KS_FIELDS.length > 1 ? 4 : 3,
+    count: () => ksTfCount(),
+    onChange: () => { ksSearch(); },
+    tiles: [
+      ...(KS_FIELDS.length > 1 ? [{ id: 'ujian', icon: '試', title: 'Ujian', noun: 'bidang', search: 'Cari bidang…', sub: () => KS_FIELDS.length + ' bidang',
+        sections: () => [{ title: 'Bidang ujian', items: KS_FIELDS.map(fd => ({ key: String(fd.i), name: fd.label, icon: Array.from(fd.sub || fd.label)[0], sub: fd.chapters.length + ' bab' })) }] }] : []),
+      { id: 'bab', icon: '章', title: 'Bab', noun: 'bab', search: 'Cari bab…', sub: () => KENSETSU.chapters.length + ' bab',
+        sections: () => KS_FIELDS.map(fd => ({ title: KS_FIELDS.length > 1 ? fd.label : 'Bab', items: chItems(fd) })) },
+      { id: 'status', icon: '済', title: 'Status', noun: 'pilihan', search: 'Cari status…', sub: () => 'baca · belum',
+        sections: () => {
+          const rows = KS_SECS.filter(s => !s.nohead), d = rows.filter(s => ksIsDone(s.startPage)).length;
+          return [{ title: 'Status baca', items: [{ key: 'belum', name: 'Belum dibaca', icon: '未', sub: (rows.length - d) + ' bagian' }, { key: 'sudah', name: 'Sudah dibaca', icon: '済', sub: d + ' bagian' }] }];
+        } },
+      { id: 'cari', icon: '探', title: 'Cari di', noun: 'pilihan', search: 'Cari pilihan…', sub: () => 'Jepang · arti',
+        sections: () => [
+          { title: 'Cari di', items: [{ key: 'w:jp', name: 'Teks Jepang' }, { key: 'w:id', name: 'Terjemahan' }, { key: 'w:judul', name: 'Judul' }] },
+          { title: 'Jenis bagian', items: Object.keys(KS_TYPE_LABEL).map(k => ({ key: 't:' + k, name: KS_TYPE_LABEL[k] })) }
+        ] }
+    ]
+  });
+  KS_TF.render();
+  ksSearch();
+}
+function ksTfCount() {
+  const f = ksFilterState(), q = ksQuery();
+  if (q || f.where.length || f.types.length) return ksHits(q, f).length;
+  return document.querySelectorAll('#ksList .ks2-row:not([hidden])').length;
+}
+
+// ─── search: jp (tanpa furigana) + terjemahan + judul sub-bab ───
 function ksFlat(s) { return String(s).toLowerCase().replace(/\s+/g, ''); }
 function ksHits(q, f) {
   const where = f.where.length ? f.where : ['jp', 'id', 'judul'];
   const hits = [];
+  const pageOk = p => f.status.length !== 1 || (f.status[0] === 'sudah') === ksIsDone(p);
   KS_SECS.forEach(s => {
-    if (f.field && f.field.length && !f.field.includes(String(s.ch.field.i))) return;
+    if (f.field.length && !f.field.includes(String(s.ch.field.i))) return;
     if (f.ch.length && !f.ch.includes(String(s.ch.n))) return;
-    if ((q ? ksFlat(s.id + ksPlain(s.t)).includes(q) : (f.where.length === 1 && f.where[0] === 'judul')) && where.includes('judul') && !f.types.length) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
+    if ((q ? ksFlat(s.id + ksPlain(s.t)).includes(q) : (f.where.length === 1 && f.where[0] === 'judul')) && where.includes('judul') && !f.types.length && pageOk(s.startPage)) hits.push({ s, i: null, txt: s.id + ' ' + ksPlain(s.t), kind: 'judul' });
     s.b.forEach((b, i) => {
       if (b[0] === 'tbl' || b[0] === 'pb' || b[0] === 'div') return;
       if (f.types.length && !f.types.includes(b[0] === 'pc' ? 'p' : b[0])) return;
+      if (!pageOk(ksPageOf(s.id, i))) return;
       const tr = b[0] !== 'f' && typeof b[2] === 'string' ? b[2] : '';   // elemen ke-3 blok 'f' = path gambar, bukan terjemahan
       if (!q) {   // tanpa kata kunci: daftar blok sesuai "Cari di" (hanya Terjemahan → tampilkan terjemahannya)
         if (f.where.length === 1 && f.where[0] === 'id') { if (tr) hits.push({ s, i, txt: tr, kind: 'ID' }); return; }
@@ -371,32 +538,14 @@ function ksHits(q, f) {
   });
   return hits;
 }
-function ksQuery() { return ksFlat(document.getElementById('ksQ').value || ''); }
+function ksQuery() { return ksFlat((document.getElementById('ksQ') || {}).value || ''); }
 function ksOnSearch() { clearTimeout(KS_SEARCH_T); KS_SEARCH_T = setTimeout(ksSearch, 160); }
-function ksInitFilter() {
-  const chs = KENSETSU.chapters;
-  KS_FS = createFilterSheet({
-    title: 'Filter',
-    groups: [
-      { key: 'where', label: 'CARI DI', type: 'multi', options: [{ v: 'jp', t: 'Teks Jepang' }, { v: 'id', t: 'Terjemahan' }, { v: 'judul', t: 'Judul' }], hint: 'Kosong = cari di semuanya.' },
-      ...(KS_FIELDS.length > 1 ? [{ key: 'field', label: 'BIDANG', type: 'multi', options: KS_FIELDS.map(fd => ({ v: String(fd.i), t: fd.label })), hint: 'Kosong = semua bidang.' }] : []),
-      { key: 'ch', label: 'BAB', type: 'multi', options: [].concat(...KS_FIELDS.map(fd => (KS_FIELDS.length > 1 ? [{ sep: fd.label }] : []).concat(fd.chapters.map(c => ({ v: String(c.n), t: c.n >= 90 ? 'Lampiran' : 'Bab ' + ksChNum(c.n) }))))) },
-      { key: 'types', label: 'JENIS BAGIAN', type: 'multi', options: Object.keys(KS_TYPE_LABEL).map(k => ({ v: k, t: KS_TYPE_LABEL[k] })), hint: 'Memilih jenis bagian menyembunyikan hasil dari judul sub-bab.' }
-    ],
-    count: st => ksHits(ksQuery(), st).length,
-    onApply: () => { ksSearch(); ksFilterBadge(); }
-  });
-  ksFilterBadge();
-}
-function ksFilterBadge() {
-  const n = KS_FS ? KS_FS.activeCount() : 0, b = document.getElementById('ksFilterBtn');
-  if (b) b.innerHTML = 'Filter' + (n ? ` <span class="fs-badge">${n}</span>` : '');
-}
 function ksSearch() {
-  const raw = (document.getElementById('ksQ').value || '').trim(), q = ksQuery(), f = ksFilterState();
+  const raw = ((document.getElementById('ksQ') || {}).value || '').trim(), q = ksQuery(), f = ksFilterState();
   const box = document.getElementById('ksResults'), list = document.getElementById('ksList');
-  const active = KS_FS && KS_FS.activeCount() > 0;
-  if (!q && !active) { box.innerHTML = ''; list.hidden = false; return; }
+  if (!box || !list) return;
+  const resultsMode = !!q || f.where.length > 0 || f.types.length > 0;
+  if (!resultsMode) { box.innerHTML = ''; list.hidden = false; ksTocFilter(); if (KS_TF) KS_TF.refresh(); return; }
   list.hidden = true;
   const hits = ksHits(q, f);
   if (!hits.length) { box.innerHTML = '<div class="ks-empty">Tidak ada hasil.</div>'; return; }
@@ -412,6 +561,7 @@ function ksSearch() {
       <div class="ks-hit-t">${a > 0 ? '…' : ''}${re ? e.replace(re, m => '<mark>' + m + '</mark>') : e}${b < snip.length ? '…' : ''}</div>
     </div>`;
   }).join('');
+  if (KS_TF) KS_TF.refresh();
 }
 
 // ─── popup kata ───
@@ -431,8 +581,9 @@ function ksWordClick(e) {
   const w = e.target.closest('.ks-w, .ks-u');
   if (!w) return;
   ksBuildLex();
-  const blk = w.closest('.ks-b');
-  const ctx = blk ? blk.querySelector('.ks-jp').textContent : '';
+  const kb = w.closest('.ks-kb'), blk = w.closest('.ks-b');
+  const jpEl = kb ? kb.querySelector('.ks-kj') : (blk ? blk.querySelector('.ks-jp') : null);
+  const ctx = jpEl ? jpEl.textContent : '';
   if (w.dataset.i !== undefined) { openKamusSheet(KAMUS_ALL[parseInt(w.dataset.i)]); return; }
   ksOpenUnknown(w.dataset.u, ctx);
 }
@@ -525,7 +676,7 @@ function ksChunks(text, max) {
   const push = t => { if (cur && (cur + '\n' + t).length > max) { out.push(cur); cur = ''; } cur = cur ? cur + '\n' + t : t; };
   text.split('\n').forEach(line => {
     if (line.length <= max) { push(line); return; }
-    line.split(/(?<=。)/).forEach(sent => { while (sent.length > max) { push(sent.slice(0, max)); sent = sent.slice(max); } if (sent) push(sent); });
+    line.replace(/。/g, '。\u0001').split('\u0001').forEach(sent => { while (sent.length > max) { push(sent.slice(0, max)); sent = sent.slice(max); } if (sent) push(sent); });
   });
   if (cur) out.push(cur);
   return out;
@@ -594,10 +745,87 @@ function ksSummarizeChapter(n) {
   ksRunSummary(document.getElementById('ksChSum' + n), ksSumKey('ch' + n, text), ksChNo(n) + ' ' + ksPlain(ch.title), text);
 }
 
+// ─── beranda: kotak filter, tombol Tanya AI melayang ───
+(function ksHomeCss() {
+  if (document.getElementById('ks2-css')) return;
+  const st = document.createElement('style'); st.id = 'ks2-css';
+  st.textContent = [
+    // tombol Filter & Tanya AI lama disembunyikan (digantikan kotak filter + tombol melayang)
+    '#pageKensetsu .ks-qrow .fs-open{display:none}#pageKensetsu .ks-qrow{margin:1.1rem 0 .9rem}',
+    '#ksTiles{margin:0 0 .6rem}',
+    '.ks2-fab{position:fixed;right:1rem;bottom:calc(1.1rem + env(safe-area-inset-bottom,0px));z-index:60;display:inline-flex;align-items:center;gap:.5rem;height:48px;padding:0 1.15rem;border-radius:999px;background:var(--text);color:var(--bg);font-weight:700;font-size:.9rem;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}',
+    '#ksHome[hidden] .ks2-fab{display:none}',
+    // daftar bab (akordeon)
+    '#ksList [hidden]{display:none!important}',
+    '.ks2-stat{display:flex;justify-content:space-between;margin:.2rem 0 .8rem;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.1em;color:var(--text3)}',
+    '#pageKensetsu .ks2-ch{margin:0 0 .7rem;border:1.5px solid var(--border);background:var(--bg2);border-radius:16px;overflow:hidden}',
+    '.ks2-chh{width:100%;display:flex;align-items:center;gap:.75rem;padding:.8rem .9rem;background:none;border:0;color:var(--text);text-align:left;cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}',
+    '.ks2-chn{flex:none;width:2rem;height:2rem;border-radius:9px;background:var(--bg4);font-family:var(--font-mono);font-weight:700;font-size:.85rem;display:flex;align-items:center;justify-content:center}',
+    '.ks2-ch.open .ks2-chn,.ks2-filt .ks2-chn{background:var(--accent);color:#fff}',
+    '.ks2-cht{flex:1;min-width:0;display:flex;flex-direction:column;gap:.1rem}',
+    '.ks2-chj{font-family:var(--font-display);font-weight:700;font-size:1rem;line-height:1.7}',
+    '.ks2-cht small{font-family:var(--font-mono);font-size:.66rem;color:var(--text3)}',
+    '.ks2-arrow{flex:none;color:var(--accent);font-size:.8rem;transition:transform .2s}',
+    '.ks2-ch.open .ks2-arrow,.ks2-filt .ks2-arrow{transform:rotate(90deg)}',
+    '.ks2-chb{display:none;border-top:1px solid var(--border)}',
+    '.ks2-ch.open .ks2-chb,.ks2-filt .ks2-chb{display:block}',
+    '.ks2-chtools{padding:.6rem .9rem .2rem}',
+    '#ksList .ks2-chb .ks-sum{margin:.5rem .9rem}',
+    '#pageKensetsu .ks2-row{display:flex;align-items:center;gap:.7rem;min-height:52px;margin:0;padding:.55rem .9rem;border-bottom:1px solid var(--border);border-radius:0;text-decoration:none;color:var(--text)}',
+    '#pageKensetsu .ks2-row:last-child{border-bottom:0}',
+    '#pageKensetsu .ks2-row:hover{background:var(--bg3);color:var(--text)}',
+    '#pageKensetsu .ks2-row.cur{background:color-mix(in srgb,var(--accent) 9%,transparent)}',
+    '#pageKensetsu .ks-pop{width:300px}',
+    '#pageKensetsu .ks-seg{display:grid;grid-template-columns:1fr 1fr;gap:3px;border-radius:14px}',
+    '#pageKensetsu .ks-seg button{min-width:0;min-height:40px;font-family:inherit;font-size:.82rem;border-radius:11px}',
+    '#pageKensetsu .ks-pop-col:not(:has([data-m=dua][aria-pressed=true]))+.ks-pop-row{display:none}',
+    '#pageKensetsu .ks2-tt{line-height:1.9;overflow-wrap:anywhere}',
+    '#ksList{padding-bottom:4.5rem}',
+    '.ks2-n{flex:none;min-width:2.6rem;font-family:var(--font-mono);font-size:.7rem;color:var(--accent)}',
+    '.ks2-t{flex:1;min-width:0;display:flex;flex-direction:column;font-family:var(--font-display);font-weight:700;font-size:.98rem;line-height:1.7}',
+    '.ks2-t small{font-family:var(--font-mono);font-weight:400;font-size:.64rem;color:var(--text3)}',
+    '.ks2-row.cur .ks2-t small::after{content:" · sedang dibaca";color:var(--accent)}',
+    '.ks2-tick{flex:none;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border2,var(--border));color:transparent;display:flex;align-items:center;justify-content:center;font-size:.72rem;box-sizing:border-box}',
+    '.ks2-row.done .ks2-tick{background:var(--accent3,#3f6b3a);border-color:var(--accent3,#3f6b3a);color:#fff}',
+    '.ks2-d3{padding-left:1.5rem!important}.ks2-d4{padding-left:2.1rem!important}',
+    // mode baca "Per kalimat"
+    '.ks-kal{margin:.55rem 0}',
+    '.ks-kp{display:flex;gap:.7rem;padding:.7rem .85rem;margin:0 0 .5rem;background:var(--bg2);border:1.5px solid var(--border);border-radius:14px}',
+    '.ks-kn{flex:none;width:22px;height:22px;margin-top:.7rem;border-radius:50%;background:var(--accent);color:#fff;font-family:var(--font-mono);font-size:.66rem;display:flex;align-items:center;justify-content:center}',
+    '.ks-kn.off{background:var(--text3)}',
+    '.ks-kb{min-width:0;flex:1}',
+    '.ks-kj{font-family:var(--font-display);font-size:calc(1.12rem*var(--ks-fs,1));line-height:2.2;overflow-wrap:anywhere}',
+    '.ks-kt{margin-top:.35rem;padding:.55rem .75rem;background:var(--bg4);border-radius:10px;font-size:calc(.92rem*var(--ks-fs,1));line-height:1.7;color:var(--text2)}',
+    '.ks-kt small{display:inline-block;margin-right:.5rem;padding:.02rem .4rem;border:1px solid var(--accent);border-radius:999px;font-family:var(--font-mono);font-size:.6rem;color:var(--accent)}',
+    '.ks-ai-s{display:inline-flex;align-items:center;height:32px;margin-top:.3rem;padding:0 .8rem;border:1.5px solid var(--text);border-radius:999px;background:transparent;color:var(--text);font:inherit;font-size:.78rem;font-weight:700;cursor:pointer}',
+    '.ks-ai-s:disabled{opacity:.6;cursor:default}',
+    '.ks-kerr{margin-top:.3rem;font-size:.8rem}',
+    '.ks-kpar{margin:.1rem 0 .5rem;padding:.65rem .85rem;background:var(--bg4);border-radius:12px;font-size:calc(.92rem*var(--ks-fs,1));line-height:1.7;color:var(--text2)}',
+    '.ks-kpar small{display:block;margin-bottom:.2rem;font-family:var(--font-mono);font-size:.6rem;letter-spacing:.1em;color:var(--text3)}',
+    '.ks-kpar-empty{color:var(--text3);font-style:italic}',
+    '#ksRead.nofuri .ks-kal rt{display:none}',
+    '#ksRead.nofuri .ks-kj{line-height:1.7}',
+    // tombol selesai baca
+    '.ks-donebar{display:flex;gap:.5rem;margin:1.2rem 0 .8rem}',
+    '.ks-donebar button{flex:1;height:48px;border-radius:999px;font:inherit;font-size:.88rem;cursor:pointer}',
+    '.ks-donebar .ks-done{border:1.5px solid var(--accent3,#3f6b3a);background:transparent;color:var(--accent3,#3f6b3a)}',
+    '.ks-donebar .ks-done.on{background:var(--accent3,#3f6b3a);color:#fff}',
+    '.ks-donebar .ks-next{border:0;background:var(--accent);color:#fff;font-weight:700}'
+  ].join('');
+  document.head.appendChild(st);
+})();
+function ksMountHome() {
+  const home = document.getElementById('ksHome'); if (!home) return;
+  const row = home.querySelector('.ks-qrow');
+  if (row && !document.getElementById('ksTiles')) { const t = document.createElement('div'); t.id = 'ksTiles'; row.insertAdjacentElement('afterend', t); }
+  if (!home.querySelector('.ks2-fab')) { const a = document.createElement('a'); a.className = 'ks2-fab'; a.href = '../ai/#kensetsu'; a.innerHTML = '<span aria-hidden="true">✦</span> Tanya AI'; home.appendChild(a); }
+}
+
 window.addEventListener('hashchange', ksRoute);
 function initKensetsu() {
   document.body.classList.add('ks-on');   // matikan efek berat (noise fixed + blur header) di halaman ini
-  ksBuildLex(); ksList(); ksInitFilter(); ksRoute(); ksApplyPrefs();
+  ksBuildLex(); ksMountHome(); ksList(); ksRoute(); ksApplyPrefs();
+  ksLoadTF(ksInitTiles);
   let st; window.addEventListener('scroll', () => { if (!KS_CUR || document.getElementById('ksRead').hidden) return; clearTimeout(st); st = setTimeout(ksSaveScroll, 350); }, { passive: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) ksSaveScroll(); });
   window.addEventListener('pagehide', ksSaveScroll);
